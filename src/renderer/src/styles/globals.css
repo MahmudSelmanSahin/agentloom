@@ -1,0 +1,84 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import './tokens.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Map design tokens to Tailwind utilities: bg-surface, text-primary, border-default … */
+@theme inline {
+  --color-app: var(--bg-app);
+  --color-sidebar: var(--bg-sidebar);
+  --color-surface: var(--bg-surface);
+  --color-surface-raised: var(--bg-surface-raised);
+  --color-muted: var(--bg-muted);
+  --color-hover: var(--bg-hover);
+  --color-accent-subtle: var(--bg-accent-subtle);
+  --color-success-subtle: var(--bg-success-subtle);
+  --color-warning-subtle: var(--bg-warning-subtle);
+  --color-danger-subtle: var(--bg-danger-subtle);
+
+  --color-primary: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-muted-foreground: var(--text-muted);
+  --color-on-accent: var(--text-on-accent);
+  --color-accent-foreground: var(--text-accent);
+
+  --color-default: var(--border-default);
+  --color-strong: var(--border-strong);
+  --color-focus: var(--border-focus);
+
+  --color-accent: var(--accent-default);
+  --color-accent-hover: var(--accent-hover);
+
+  --color-success: var(--status-success);
+  --color-warning: var(--status-warning);
+  --color-danger: var(--status-danger);
+  --color-info: var(--status-info);
+
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+
+  /* Type scale from Figma text styles (desktop-dense, 13 px body). */
+  --text-display: 22px;
+  --text-display--line-height: 28px;
+  --text-title: 16px;
+  --text-title--line-height: 22px;
+  --text-body: 13px;
+  --text-body--line-height: 20px;
+  --text-small: 12px;
+  --text-small--line-height: 16px;
+  --text-caption: 11px;
+  --text-caption--line-height: 14px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-app font-sans text-body text-primary antialiased;
+    user-select: none;
+  }
+
+  *:focus-visible {
+    @apply outline-2 outline-offset-2 outline-focus;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

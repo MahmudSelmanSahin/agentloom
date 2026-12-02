@@ -1,0 +1,44 @@
+{
+  "nav": {
+    "agents": "Ajanlar",
+    "flows": "Akışlar",
+    "runs": "Çalıştırmalar",
+    "triggers": "Tetikleyiciler",
+    "settings": "Ayarlar",
+    "search": "Ara…"
+  },
+  "pages": {
+    "agents": {
+      "title": "Ajanlar",
+      "description": "Ajan oluştur, araç ver ve akışa eklemeden önce test et.",
+      "empty": "Henüz ajan yok. Ajan oluşturma bir sonraki güncellemede geliyor."
+    },
+    "flows": {
+      "title": "Akışlar",
+      "description": "Ajanları birbirine bağla, işi birbirlerine devretsinler.",
+      "empty": "Henüz akış yok. Akış tuvali ilerideki bir güncellemede geliyor."
+    },
+    "runs": {
+      "title": "Çalıştırmalar",
+      "description": "Her akış ve ajan çalıştırması, maliyeti ve çıktısıyla.",
+      "empty": "Henüz hiçbir şey çalışmadı."
+    },
+    "triggers": {
+      "title": "Tetikleyiciler",
+      "description": "Akışları bir zamanlamayla ya da başka bir uygulama webhook çağırdığında başlat.",
+      "empty": "Henüz tetikleyici yok."
+    },
+    "settings": {
+      "title": "Ayarlar",
+      "description": "Görünüm, dil ve uygulama bilgisi.",
+      "appearance": "Görünüm",
+      "theme": "Tema",
+      "themeSystem": "Sistem",
+      "themeLight": "Açık",
+      "themeDark": "Koyu",
+      "language": "Dil",
+      "about": "Hakkında",
+      "version": "Sürüm {{version}}"
+    }
+  }
+}
