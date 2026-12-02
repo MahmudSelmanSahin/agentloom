@@ -1,0 +1,26 @@
+appId: dev.agentloom.app
+productName: Agentloom
+copyright: Copyright © 2026 Mahmud Selman Şahin
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/**
+  - package.json
+asarUnpack:
+  - resources/**
+mac:
+  category: public.app-category.developer-tools
+  target: [dmg, zip]
+  # Unsigned until an Apple Developer account is set up (see roadmap).
+  identity: null
+win:
+  target: [nsis]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+linux:
+  target: [AppImage, deb]
+  category: Development
+  maintainer: Mahmud Selman Şahin
+publish: null

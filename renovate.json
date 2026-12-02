@@ -1,0 +1,15 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":semanticCommits", "group:allNonMajor"],
+  "baseBranches": ["develop"],
+  "schedule": ["before 6am on monday"],
+  "timezone": "Europe/Istanbul",
+  "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "matchPackageNames": ["electron"],
+      "groupName": "electron",
+      "separateMajorMinor": true
+    }
+  ]
+}
