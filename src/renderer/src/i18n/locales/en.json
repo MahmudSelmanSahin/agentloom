@@ -1,0 +1,44 @@
+{
+  "nav": {
+    "agents": "Agents",
+    "flows": "Flows",
+    "runs": "Runs",
+    "triggers": "Triggers",
+    "settings": "Settings",
+    "search": "Search…"
+  },
+  "pages": {
+    "agents": {
+      "title": "Agents",
+      "description": "Create agents, give them tools and test them before adding to a flow.",
+      "empty": "No agents yet. Agent creation arrives in the next update."
+    },
+    "flows": {
+      "title": "Flows",
+      "description": "Connect agents so they hand work to each other.",
+      "empty": "No flows yet. The flow canvas arrives in a later update."
+    },
+    "runs": {
+      "title": "Runs",
+      "description": "Every flow and agent run, with its cost and output.",
+      "empty": "Nothing has run yet."
+    },
+    "triggers": {
+      "title": "Triggers",
+      "description": "Start flows on a schedule or when another app calls a webhook.",
+      "empty": "No triggers yet."
+    },
+    "settings": {
+      "title": "Settings",
+      "description": "Appearance, language and app information.",
+      "appearance": "Appearance",
+      "theme": "Theme",
+      "themeSystem": "System",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "language": "Language",
+      "about": "About",
+      "version": "Version {{version}}"
+    }
+  }
+}

@@ -1,0 +1,71 @@
+/*
+ * Design tokens exported from Figma (Agentloom design file, "Color" and
+ * "Dimension" collections). Names match the variables' web code syntax.
+ * Do not edit by hand without updating Figma.
+ */
+:root {
+  --bg-app: #fafafa;
+  --bg-sidebar: #f4f4f5;
+  --bg-surface: #ffffff;
+  --bg-surface-raised: #ffffff;
+  --bg-muted: #f4f4f5;
+  --bg-hover: #e4e4e7;
+  --bg-accent-subtle: #eef0ff;
+  --bg-success-subtle: #ecfdf3;
+  --bg-warning-subtle: #fff8e6;
+  --bg-danger-subtle: #fef1f1;
+  --text-primary: #111113;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+  --text-on-accent: #ffffff;
+  --text-accent: #5a48e9;
+  --border-default: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --border-focus: #6a63f5;
+  --accent-default: #5a48e9;
+  --accent-hover: #4c3ace;
+  --status-success: #22c55e;
+  --status-warning: #f59e0b;
+  --status-danger: #ef4444;
+  --status-info: #0ea5e9;
+  --canvas-bg: #fafafa;
+  --canvas-dot: #d4d4d8;
+  --canvas-edge: #a1a1aa;
+
+  --agent-violet: #8b5cf6;
+  --agent-sky: #0ea5e9;
+  --agent-emerald: #10b981;
+  --agent-amber: #f59e0b;
+  --agent-rose: #f43f5e;
+  --agent-orange: #f97316;
+
+  color-scheme: light;
+}
+
+.dark {
+  --bg-app: #0a0a0b;
+  --bg-sidebar: #111113;
+  --bg-surface: #18181b;
+  --bg-surface-raised: #1f1f23;
+  --bg-muted: #27272a;
+  --bg-hover: #27272a;
+  --bg-accent-subtle: #26215c;
+  --bg-success-subtle: #0b2a17;
+  --bg-warning-subtle: #2e2006;
+  --bg-danger-subtle: #2f0f0f;
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --text-on-accent: #ffffff;
+  --text-accent: #a3a8fe;
+  --border-default: #27272a;
+  --border-strong: #3f3f46;
+  --border-focus: #8183fb;
+  --accent-default: #6a63f5;
+  --accent-hover: #8183fb;
+  --canvas-bg: #0a0a0b;
+  --canvas-dot: #27272a;
+  --canvas-edge: #52525b;
+
+  color-scheme: dark;
+}
