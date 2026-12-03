@@ -23,18 +23,18 @@ Agentloom is an open-source (MIT) Electron desktop app for creating AI agents, c
 
 ## Planned stack
 
-| Area                    | Choice                                                                           |
-| ----------------------- | -------------------------------------------------------------------------------- |
-| Shell / build / package | Electron, electron-vite, electron-builder                                        |
-| UI                      | React, TypeScript, Tailwind CSS v4, shadcn/ui (Radix), lucide-react              |
-| Motion                  | Motion; from Magic UI only Animated Beam, Border Beam, Shimmer                   |
-| Canvas                  | React Flow (@xyflow/react)                                                       |
-| UI helpers              | cmdk, sonner, react-resizable-panels, react-markdown + Shiki, Geist font         |
-| Data                    | SQLite (better-sqlite3) + Drizzle, Zustand, TanStack Query, Zod, React Hook Form |
-| i18n                    | i18next (English default, Turkish)                                               |
-| AI                      | @anthropic-ai/sdk behind a provider interface                                    |
-| Triggers                | croner (schedules), Fastify on localhost (webhooks)                              |
-| Quality                 | Vitest, Playwright, ESLint, Prettier, Husky, lint-staged, commitlint, git-cliff  |
+| Area                    | Choice                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------- |
+| Shell / build / package | Electron, electron-vite, electron-builder                                       |
+| UI                      | React, TypeScript, Tailwind CSS v4, shadcn/ui (Radix), lucide-react             |
+| Motion                  | Motion; from Magic UI only Animated Beam, Border Beam, Shimmer                  |
+| Canvas                  | React Flow (@xyflow/react)                                                      |
+| UI helpers              | cmdk, sonner, react-resizable-panels, react-markdown + Shiki, Geist font        |
+| Data                    | SQLite (`node:sqlite`) + Drizzle, Zustand, TanStack Query, Zod, React Hook Form |
+| i18n                    | i18next (English default, Turkish)                                              |
+| AI                      | @anthropic-ai/sdk behind a provider interface                                   |
+| Triggers                | croner (schedules), Fastify on localhost (webhooks)                             |
+| Quality                 | Vitest, Playwright, ESLint, Prettier, Husky, lint-staged, commitlint, git-cliff |
 
 ## Security principles
 
@@ -42,4 +42,5 @@ Agentloom is an open-source (MIT) Electron desktop app for creating AI agents, c
 - File tools are confined to the agent's chosen working folder.
 - Webhook server listens on localhost only and requires a secret token.
 - No telemetry.
+- Current Claude models reject `temperature`; agents expose `effort` instead.
 - Renderer has no Node access; all main-process calls go through a typed preload bridge validated with Zod.

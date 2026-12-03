@@ -1,0 +1,84 @@
+import { QueryClient, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
+import type { AgentInput } from '@shared/agents'
+import type { Preferences } from '@shared/ipc'
+
+export const api = window.agentloom
+
+export const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: 30_000, retry: false, refetchOnWindowFocus: false } }
+})
+
+export const queries = {
+  agents: () => queryOptions({ queryKey: ['agents'], queryFn: () => api.agents.list() }),
+  agent: (id: string) =>
+    queryOptions({ queryKey: ['agents', id], queryFn: () => api.agents.get(id) }),
+  claudeStatus: () =>
+    queryOptions({ queryKey: ['claude', 'status'], queryFn: () => api.claude.status() }),
+  models: () =>
+    queryOptions({
+      queryKey: ['claude', 'models'],
+      queryFn: () => api.claude.models(),
+      staleTime: 10 * 60_000
+    }),
+  preferences: () =>
+    queryOptions({ queryKey: ['preferences'], queryFn: () => api.preferences.get() })
+}
+
+export function useSaveAgent() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: AgentInput }) =>
+      id ? api.agents.update(id, input) : api.agents.create(input),
+    onSuccess: (agent) => {
+      client.setQueryData(queries.agent(agent.id).queryKey, agent)
+      void client.invalidateQueries({ queryKey: queries.agents().queryKey, exact: true })
+    }
+  })
+}
+
+export function useDuplicateAgent() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, suffix }: { id: string; suffix: string }) =>
+      api.agents.duplicate(id, suffix),
+    onSuccess: () => client.invalidateQueries({ queryKey: queries.agents().queryKey })
+  })
+}
+
+export function useDeleteAgent() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.agents.remove(id),
+    onSuccess: (_result, id) => {
+      client.removeQueries({ queryKey: queries.agent(id).queryKey })
+      void client.invalidateQueries({ queryKey: queries.agents().queryKey })
+    }
+  })
+}
+
+export function useSetPreferences() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (patch: Partial<Preferences>) => api.preferences.set(patch),
+    onSuccess: (prefs) => client.setQueryData(queries.preferences().queryKey, prefs)
+  })
+}
+
+export function useSetKey() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (key: string) => api.claude.setKey(key),
+    onSuccess: (status) => {
+      client.setQueryData(queries.claudeStatus().queryKey, status)
+      void client.invalidateQueries({ queryKey: queries.models().queryKey })
+    }
+  })
+}
+
+export function useClearKey() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.claude.clearKey(),
+    onSuccess: (status) => client.setQueryData(queries.claudeStatus().queryKey, status)
+  })
+}

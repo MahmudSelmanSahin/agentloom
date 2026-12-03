@@ -1,12 +1,72 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { IpcChannel, appInfoSchema, themeSourceSchema, type AgentloomApi } from '@shared/ipc'
+import { z } from 'zod'
+import { agentInputSchema, agentSchema } from '@shared/agents'
+import {
+  IpcChannel,
+  appInfoSchema,
+  chatEventSchema,
+  chatStartSchema,
+  claudeStatusSchema,
+  keyTestResultSchema,
+  preferencesSchema,
+  themeSourceSchema,
+  type AgentloomApi,
+  type ChatEvent
+} from '@shared/ipc'
+import { modelInfoSchema } from '@shared/models'
+
+const invoke = async <S extends z.ZodType>(
+  schema: S,
+  channel: string,
+  input?: unknown
+): Promise<z.infer<S>> => schema.parse(await ipcRenderer.invoke(channel, input))
 
 const api: AgentloomApi = {
-  async getAppInfo() {
-    return appInfoSchema.parse(await ipcRenderer.invoke(IpcChannel.appGetInfo))
-  },
-  async setThemeSource(source) {
+  getAppInfo: () => invoke(appInfoSchema, IpcChannel.appGetInfo),
+  setThemeSource: async (source) => {
     await ipcRenderer.invoke(IpcChannel.themeSet, themeSourceSchema.parse(source))
+  },
+
+  agents: {
+    list: () => invoke(z.array(agentSchema), IpcChannel.agentsList),
+    get: (id) => invoke(agentSchema.nullable(), IpcChannel.agentsGet, id),
+    create: (input) => invoke(agentSchema, IpcChannel.agentsCreate, agentInputSchema.parse(input)),
+    update: (id, input) =>
+      invoke(agentSchema, IpcChannel.agentsUpdate, { id, input: agentInputSchema.parse(input) }),
+    duplicate: (id, suffix) => invoke(agentSchema, IpcChannel.agentsDuplicate, { id, suffix }),
+    remove: async (id) => {
+      await ipcRenderer.invoke(IpcChannel.agentsDelete, id)
+    }
+  },
+
+  claude: {
+    status: () => invoke(claudeStatusSchema, IpcChannel.claudeStatus),
+    testKey: (key) => invoke(keyTestResultSchema, IpcChannel.claudeTestKey, key),
+    setKey: (key) => invoke(claudeStatusSchema, IpcChannel.claudeSetKey, key),
+    clearKey: () => invoke(claudeStatusSchema, IpcChannel.claudeClearKey),
+    models: () => invoke(z.array(modelInfoSchema), IpcChannel.claudeModels)
+  },
+
+  preferences: {
+    get: () => invoke(preferencesSchema, IpcChannel.preferencesGet),
+    set: (patch) => invoke(preferencesSchema, IpcChannel.preferencesSet, patch)
+  },
+
+  chat: {
+    start: async (request) => {
+      await ipcRenderer.invoke(IpcChannel.chatStart, chatStartSchema.parse(request))
+    },
+    cancel: async (chatId) => {
+      await ipcRenderer.invoke(IpcChannel.chatCancel, chatId)
+    },
+    onEvent: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, payload: unknown) => {
+        const parsed = chatEventSchema.safeParse(payload)
+        if (parsed.success) listener(parsed.data as ChatEvent)
+      }
+      ipcRenderer.on(IpcChannel.chatEvent, handler)
+      return () => ipcRenderer.removeListener(IpcChannel.chatEvent, handler)
+    }
   }
 }
 

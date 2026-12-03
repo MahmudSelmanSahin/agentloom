@@ -1,0 +1,21 @@
+import { integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+
+export const agents = sqliteTable('agents', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  role: text('role').notNull().default(''),
+  color: text('color').notNull(),
+  systemPrompt: text('system_prompt').notNull().default(''),
+  model: text('model').notNull(),
+  effort: text('effort').notNull(),
+  maxSteps: integer('max_steps').notNull(),
+  maxCostUsd: real('max_cost_usd').notNull(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+/** Key–value store for preferences and encrypted secrets (values are JSON). */
+export const settings = sqliteTable('settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull()
+})
