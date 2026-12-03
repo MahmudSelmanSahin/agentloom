@@ -5,3 +5,4 @@ pnpm-lock.yaml
 CHANGELOG.md
 playwright-report
 test-results
+src/main/db/migrations/meta
