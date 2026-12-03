@@ -1,6 +1,7 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, safeStorage, session } from 'electron'
+import { app, BrowserWindow, session } from 'electron'
 import { AgentsRepository } from './agents'
+import { createKeychainCipher, createTestCipher } from './cipher'
 import { ChatService } from './chat'
 import { ClaudeAccount } from './claude'
 import { openDatabase } from './db/client'
@@ -27,11 +28,10 @@ void app.whenReady().then(() => {
 
   const database = openDatabase(join(app.getPath('userData'), 'agentloom.db'))
   const settings = new SettingsStore(database.db)
-  const claude = new ClaudeAccount(settings, {
-    isAvailable: keychainAvailable,
-    encrypt: (plain) => safeStorage.encryptString(plain),
-    decrypt: (encrypted) => safeStorage.decryptString(encrypted)
-  })
+  // E2E tests use fake keys and may run on CI machines without a keychain.
+  const cipher =
+    process.env['AGENTLOOM_FAKE_PROVIDER'] === '1' ? createTestCipher() : createKeychainCipher()
+  const claude = new ClaudeAccount(settings, cipher)
   const chat = new ChatService(claude)
   registerIpcHandlers({ agents: new AgentsRepository(database.db), settings, claude, chat })
 
@@ -51,20 +51,6 @@ void app.whenReady().then(() => {
     database.close()
   })
 })
-
-/**
- * On Linux without a secret service, safeStorage falls back to a fixed
- * password ("basic_text"), which is not real protection. Treat that as
- * unavailable, except in tests that run with fake keys.
- */
-function keychainAvailable(): boolean {
-  if (!safeStorage.isEncryptionAvailable()) return false
-  if (process.platform !== 'linux') return true
-  return (
-    safeStorage.getSelectedStorageBackend() !== 'basic_text' ||
-    process.env['AGENTLOOM_FAKE_PROVIDER'] === '1'
-  )
-}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

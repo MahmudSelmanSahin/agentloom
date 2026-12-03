@@ -6,9 +6,10 @@ import type { SettingsStore } from './settings'
 
 /** Encrypts secrets at rest. In the app this is Electron's safeStorage. */
 export interface SecretCipher {
-  isAvailable(): boolean
-  encrypt(plain: string): Buffer
-  decrypt(encrypted: Buffer): string
+  isAvailable(): Promise<boolean>
+  encrypt(plain: string): Promise<Buffer>
+  /** `shouldReEncrypt` is true when the keychain key was rotated. */
+  decrypt(encrypted: Buffer): Promise<{ plain: string; shouldReEncrypt: boolean }>
 }
 
 const KEY = 'anthropic.apiKey'
@@ -38,13 +39,13 @@ export class ClaudeAccount {
     return {
       configured: stored !== undefined,
       hint,
-      encryptionAvailable: this.cipher.isAvailable()
+      encryptionAvailable: await this.cipher.isAvailable()
     }
   }
 
   async setKey(apiKey: string): Promise<ClaudeStatus> {
-    if (!this.cipher.isAvailable()) throw new ProviderError('encryption_unavailable')
-    const encrypted = this.cipher.encrypt(apiKey).toString('base64')
+    if (!(await this.cipher.isAvailable())) throw new ProviderError('encryption_unavailable')
+    const encrypted = (await this.cipher.encrypt(apiKey)).toString('base64')
     await this.settings.set(KEY, encrypted)
     await this.settings.set(HINT, apiKey.slice(-4))
     return this.status()
@@ -58,8 +59,12 @@ export class ClaudeAccount {
 
   private async savedKey(): Promise<string | null> {
     const stored = await this.settings.get<string>(KEY)
-    if (stored === undefined || !this.cipher.isAvailable()) return null
-    return this.cipher.decrypt(Buffer.from(stored, 'base64'))
+    if (stored === undefined || !(await this.cipher.isAvailable())) return null
+    const { plain, shouldReEncrypt } = await this.cipher.decrypt(Buffer.from(stored, 'base64'))
+    if (shouldReEncrypt) {
+      await this.settings.set(KEY, (await this.cipher.encrypt(plain)).toString('base64'))
+    }
+    return plain
   }
 
   /** A provider for the given key, or for the saved key when none is given. */

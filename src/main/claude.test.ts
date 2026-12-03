@@ -12,9 +12,12 @@ const KEY = 'sk-ant-api03-secret-value-4f2a'
 /** Reversible stand-in for safeStorage so tests can see what gets stored. */
 function fakeCipher(available = true): SecretCipher {
   return {
-    isAvailable: () => available,
-    encrypt: (plain) => Buffer.from(`enc:${[...plain].reverse().join('')}`),
-    decrypt: (data) => [...data.toString().slice(4)].reverse().join('')
+    isAvailable: async () => available,
+    encrypt: async (plain) => Buffer.from(`enc:${[...plain].reverse().join('')}`),
+    decrypt: async (data) => ({
+      plain: [...data.toString().slice(4)].reverse().join(''),
+      shouldReEncrypt: false
+    })
   }
 }
 
@@ -56,6 +59,17 @@ describe('ClaudeAccount', () => {
     await account.setKey(KEY)
     await account.provider()
     expect(seen).toEqual([KEY])
+  })
+
+  it('re-encrypts the key when the keychain asks for it', async () => {
+    const cipher = fakeCipher()
+    const account = new ClaudeAccount(settings, cipher, (key) => new FakeProvider(key))
+    await account.setKey(KEY)
+    await settings.set('anthropic.apiKey', Buffer.from('enc:old').toString('base64'))
+    cipher.decrypt = async () => ({ plain: KEY, shouldReEncrypt: true })
+    await account.provider()
+    const stored = await settings.get<string>('anthropic.apiKey')
+    expect(Buffer.from(stored!, 'base64').toString()).toBe(`enc:${[...KEY].reverse().join('')}`)
   })
 
   it('refuses to store a key without system encryption', async () => {
