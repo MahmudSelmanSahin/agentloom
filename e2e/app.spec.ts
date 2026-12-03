@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
@@ -7,18 +7,27 @@ import { _electron as electron, expect, test, type ElectronApplication } from '@
 // Each test gets an empty data folder and the offline fake provider.
 let app: ElectronApplication
 let userData: string
+let folder: string
 
 test.beforeEach(async () => {
   userData = mkdtempSync(join(tmpdir(), 'agentloom-e2e-'))
+  // Stands in for the folder the user would pick in the system dialog.
+  folder = mkdtempSync(join(tmpdir(), 'agentloom-e2e-folder-'))
   app = await electron.launch({
     args: ['.', '--lang=en-US'],
-    env: { ...process.env, AGENTLOOM_FAKE_PROVIDER: '1', AGENTLOOM_USER_DATA: userData }
+    env: {
+      ...process.env,
+      AGENTLOOM_FAKE_PROVIDER: '1',
+      AGENTLOOM_USER_DATA: userData,
+      AGENTLOOM_TEST_FOLDER: folder
+    }
   })
 })
 
 test.afterEach(async () => {
   await app.close()
   rmSync(userData, { recursive: true, force: true })
+  rmSync(folder, { recursive: true, force: true })
 })
 
 test('first launch can skip onboarding and browse pages', async () => {
@@ -89,4 +98,47 @@ test('connect Claude, create an agent, chat with it, then delete it', async () =
   await page.getByRole('menuitem', { name: 'Delete' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('heading', { name: 'No agents yet' })).toBeVisible()
+})
+
+test('file tools read and, after approval, write inside the working folder', async () => {
+  writeFileSync(join(folder, 'notes.md'), 'hello from notes')
+  const page = await app.firstWindow()
+  await page.getByLabel('Anthropic API key').fill('sk-ant-test-key-1234567890')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('link', { name: 'New agent' }).first().click()
+  await page.getByLabel('Name').fill('Filer')
+
+  // File tools can't be saved without a folder.
+  await page.getByRole('switch', { name: 'Read files' }).click()
+  await page.getByRole('switch', { name: 'Write files' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Choose a working folder for the file tools.')).toBeVisible()
+  await page.getByRole('button', { name: 'Choose…' }).click()
+  await expect(page.getByTestId('workspace-path')).toContainText('agentloom-e2e-folder-')
+  await expect(page.getByRole('switch', { name: 'Ask before writing' })).toBeChecked()
+
+  const input = page.getByPlaceholder('Ask the agent to try a task…')
+  await input.fill('read notes.md')
+  await page.keyboard.press('Enter')
+  const readTurn = page.getByTestId('assistant-turn').last()
+  await expect(readTurn.getByTestId('tool-call')).toContainText('Read file')
+  await expect(readTurn.getByTestId('tool-call')).toContainText('1 line')
+  await expect(readTurn).toContainText('Tool said: hello from notes')
+
+  await input.fill('write out/summary.md saved by the agent')
+  await page.keyboard.press('Enter')
+  const writeTurn = page.getByTestId('assistant-turn').last()
+  await expect(writeTurn.getByTestId('tool-call')).toContainText('waiting for approval')
+  await expect(writeTurn).toContainText('out/summary.md')
+  await writeTurn.getByRole('button', { name: 'Approve' }).click()
+  await expect(writeTurn.getByTestId('tool-call')).toContainText('created')
+  await expect(writeTurn).toContainText('Tool said: Created out/summary.md')
+  expect(readFileSync(join(folder, 'out', 'summary.md'), 'utf8')).toBe('saved by the agent')
+
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('· Saved')).toBeVisible()
+  await page.getByRole('link', { name: 'Agents' }).first().click()
+  const tools = page.getByRole('list', { name: 'Tools' })
+  await expect(tools).toContainText('Read files')
+  await expect(tools).toContainText('Write files')
 })

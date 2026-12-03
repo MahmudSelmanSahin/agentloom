@@ -7,6 +7,7 @@ import { ClaudeAccount } from './claude'
 import { openDatabase } from './db/client'
 import { registerIpcHandlers } from './ipc'
 import { SettingsStore } from './settings'
+import { WorkspaceAccess } from './workspaces'
 import { createMainWindow } from './window'
 
 app.setName('Agentloom')
@@ -32,8 +33,10 @@ void app.whenReady().then(() => {
   const cipher =
     process.env['AGENTLOOM_FAKE_PROVIDER'] === '1' ? createTestCipher() : createKeychainCipher()
   const claude = new ClaudeAccount(settings, cipher)
-  const chat = new ChatService(claude)
-  registerIpcHandlers({ agents: new AgentsRepository(database.db), settings, claude, chat })
+  const agents = new AgentsRepository(database.db)
+  const workspaces = new WorkspaceAccess(agents)
+  const chat = new ChatService(claude, workspaces)
+  registerIpcHandlers({ agents, settings, claude, chat, workspaces })
 
   let win = createMainWindow()
 

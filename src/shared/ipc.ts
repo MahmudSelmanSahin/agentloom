@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { effortSchema, type Agent, type AgentInput } from './agents'
+import { agentInputSchema, type Agent, type AgentInput } from './agents'
 import { modelInfoSchema, usageSchema, type ModelInfo } from './models'
 
 /**
@@ -33,6 +33,8 @@ export const errorCodeSchema = z.enum([
   'network',
   'not_configured',
   'encryption_unavailable',
+  'workspace_not_allowed',
+  'workspace_missing',
   'unknown'
 ])
 export type ErrorCode = z.infer<typeof errorCodeSchema>
@@ -57,26 +59,87 @@ export type ChatMessage = z.infer<typeof chatMessageSchema>
 
 export const chatIdSchema = z.string().min(1).max(40)
 
+/** The agent settings a chat runs with (saved or not). */
+export const chatAgentSchema = agentInputSchema.pick({
+  name: true,
+  systemPrompt: true,
+  model: true,
+  effort: true,
+  maxSteps: true,
+  maxCostUsd: true,
+  tools: true,
+  workspacePath: true,
+  confirmWrites: true
+})
+export type ChatAgent = z.infer<typeof chatAgentSchema>
+
 export const chatStartSchema = z.object({
   chatId: chatIdSchema,
-  agent: z.object({
-    systemPrompt: z.string().max(8000),
-    model: z.string().min(1),
-    effort: effortSchema
-  }),
+  agent: chatAgentSchema,
   messages: z.array(chatMessageSchema).min(1).max(200)
 })
 export type ChatStart = z.infer<typeof chatStartSchema>
+
+/** Tool names as the model sees them. */
+export const toolNameSchema = z.enum([
+  'web_search',
+  'web_fetch',
+  'list_files',
+  'read_file',
+  'write_file'
+])
+export type ToolName = z.infer<typeof toolNameSchema>
+
+export const sourceSchema = z.object({ url: z.string(), title: z.string() })
+export type Source = z.infer<typeof sourceSchema>
+
+/** Why a run ended: the model's own stop reason, or a limit we enforced. */
+export const stopReasonSchema = z.string().nullable()
+
+export const approvalSchema = z.object({
+  chatId: chatIdSchema,
+  callId: z.string().min(1).max(100),
+  approved: z.boolean()
+})
+export type Approval = z.infer<typeof approvalSchema>
 
 export const chatEventSchema = z.discriminatedUnion('type', [
   z.object({ chatId: chatIdSchema, type: z.literal('text'), text: z.string() }),
   z.object({
     chatId: chatIdSchema,
     type: z.literal('done'),
-    stopReason: z.string().nullable(),
+    stopReason: stopReasonSchema,
     model: z.string(),
     usage: usageSchema,
-    durationMs: z.number()
+    durationMs: z.number(),
+    steps: z.number(),
+    webSearches: z.number(),
+    costUsd: z.number().nullable(),
+    sources: z.array(sourceSchema)
+  }),
+  z.object({
+    chatId: chatIdSchema,
+    type: z.literal('tool_call'),
+    callId: z.string(),
+    tool: toolNameSchema,
+    /** Short description of the input, e.g. the query, URL or path. */
+    detail: z.string()
+  }),
+  z.object({
+    chatId: chatIdSchema,
+    type: z.literal('tool_result'),
+    callId: z.string(),
+    ok: z.boolean(),
+    /** Short description of the outcome, e.g. "5 results" or an error. */
+    detail: z.string()
+  }),
+  z.object({
+    chatId: chatIdSchema,
+    type: z.literal('approval'),
+    callId: z.string(),
+    path: z.string(),
+    preview: z.string(),
+    lines: z.number()
   }),
   z.object({ chatId: chatIdSchema, type: z.literal('error'), code: errorCodeSchema }),
   z.object({ chatId: chatIdSchema, type: z.literal('cancelled') })
@@ -101,7 +164,9 @@ export const IpcChannel = {
   preferencesSet: 'preferences:set',
   chatStart: 'chat:start',
   chatCancel: 'chat:cancel',
-  chatEvent: 'chat:event'
+  chatApprove: 'chat:approve',
+  chatEvent: 'chat:event',
+  dialogPickFolder: 'dialog:pick-folder'
 } as const
 
 export interface AgentloomApi {
@@ -132,9 +197,16 @@ export interface AgentloomApi {
     set(patch: Partial<Preferences>): Promise<Preferences>
   }
 
+  dialog: {
+    /** Opens the system folder picker. Resolves to null when cancelled. */
+    pickFolder(): Promise<string | null>
+  }
+
   chat: {
     start(request: ChatStart): Promise<void>
     cancel(chatId: string): Promise<void>
+    /** Answers a pending write approval. */
+    approve(approval: Approval): Promise<void>
     /** Subscribes to streamed chat events. Returns an unsubscribe function. */
     onEvent(listener: (event: ChatEvent) => void): () => void
   }

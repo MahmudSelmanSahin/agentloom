@@ -1,9 +1,10 @@
-import { app, ipcMain, nativeTheme, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import { agentIdSchema, agentInputSchema, agentUpdateSchema } from '@shared/agents'
 import {
   IpcChannel,
   apiKeySchema,
+  approvalSchema,
   appInfoSchema,
   chatIdSchema,
   chatStartSchema,
@@ -19,12 +20,14 @@ import type { ChatService } from './chat'
 import type { ClaudeAccount } from './claude'
 import { ProviderError } from './providers/types'
 import type { SettingsStore } from './settings'
+import type { WorkspaceAccess } from './workspaces'
 
 export interface Services {
   agents: AgentsRepository
   settings: SettingsStore
   claude: ClaudeAccount
   chat: ChatService
+  workspaces: WorkspaceAccess
 }
 
 const PREFERENCES = 'preferences'
@@ -44,7 +47,11 @@ function handle<S extends z.ZodType, R>(
 }
 
 export function registerIpcHandlers(services: Services): void {
-  const { agents, settings, claude, chat } = services
+  const { agents, settings, claude, chat, workspaces } = services
+
+  const assertWorkspace = async (folder: string | null) => {
+    if (!(await workspaces.isAllowed(folder))) throw new Error('workspace_not_allowed')
+  }
 
   ipcMain.handle(IpcChannel.appGetInfo, (): AppInfo => {
     return appInfoSchema.parse({
@@ -61,8 +68,14 @@ export function registerIpcHandlers(services: Services): void {
   // Agents
   ipcMain.handle(IpcChannel.agentsList, () => agents.list())
   handle(IpcChannel.agentsGet, agentIdSchema, (id) => agents.get(id))
-  handle(IpcChannel.agentsCreate, agentInputSchema, (input) => agents.create(input))
-  handle(IpcChannel.agentsUpdate, agentUpdateSchema, ({ id, input }) => agents.update(id, input))
+  handle(IpcChannel.agentsCreate, agentInputSchema, async (input) => {
+    await assertWorkspace(input.workspacePath)
+    return agents.create(input)
+  })
+  handle(IpcChannel.agentsUpdate, agentUpdateSchema, async ({ id, input }) => {
+    await assertWorkspace(input.workspacePath)
+    return agents.update(id, input)
+  })
   handle(
     IpcChannel.agentsDuplicate,
     z.object({ id: agentIdSchema, suffix: z.string().max(20) }),
@@ -107,4 +120,26 @@ export function registerIpcHandlers(services: Services): void {
     })
   })
   handle(IpcChannel.chatCancel, chatIdSchema, (chatId) => chat.cancel(chatId))
+  handle(IpcChannel.chatApprove, approvalSchema, (approval) => chat.approve(approval))
+
+  // Working folders can only come from the system dialog.
+  ipcMain.handle(IpcChannel.dialogPickFolder, async (event): Promise<string | null> => {
+    // E2E tests can't click through the system dialog; they name their folder instead.
+    const testFolder = process.env['AGENTLOOM_TEST_FOLDER']
+    if (process.env['AGENTLOOM_FAKE_PROVIDER'] === '1' && testFolder) {
+      workspaces.grant(testFolder)
+      return testFolder
+    }
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const options = {
+      properties: ['openDirectory', 'createDirectory']
+    } as Electron.OpenDialogOptions
+    const result = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options)
+    const folder = result.canceled ? undefined : result.filePaths[0]
+    if (!folder) return null
+    workspaces.grant(folder)
+    return folder
+  })
 }

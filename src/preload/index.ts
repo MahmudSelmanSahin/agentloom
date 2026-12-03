@@ -4,6 +4,7 @@ import { agentInputSchema, agentSchema } from '@shared/agents'
 import {
   IpcChannel,
   appInfoSchema,
+  approvalSchema,
   chatEventSchema,
   chatStartSchema,
   claudeStatusSchema,
@@ -52,12 +53,19 @@ const api: AgentloomApi = {
     set: (patch) => invoke(preferencesSchema, IpcChannel.preferencesSet, patch)
   },
 
+  dialog: {
+    pickFolder: () => invoke(z.string().nullable(), IpcChannel.dialogPickFolder)
+  },
+
   chat: {
     start: async (request) => {
       await ipcRenderer.invoke(IpcChannel.chatStart, chatStartSchema.parse(request))
     },
     cancel: async (chatId) => {
       await ipcRenderer.invoke(IpcChannel.chatCancel, chatId)
+    },
+    approve: async (approval) => {
+      await ipcRenderer.invoke(IpcChannel.chatApprove, approvalSchema.parse(approval))
     },
     onEvent: (listener) => {
       const handler = (_event: Electron.IpcRendererEvent, payload: unknown) => {

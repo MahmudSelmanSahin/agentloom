@@ -33,6 +33,26 @@ describe('AgentsRepository', () => {
     expect(await repo.get(created.id)).toBeNull()
   })
 
+  it('stores tools, working folder and write confirmation', async () => {
+    const repo = new AgentsRepository(database.db)
+    const created = await repo.create({
+      ...input,
+      tools: ['web_search', 'read_files'],
+      workspacePath: '/tmp/research',
+      confirmWrites: false
+    })
+    expect(await repo.get(created.id)).toMatchObject({
+      tools: ['web_search', 'read_files'],
+      workspacePath: '/tmp/research',
+      confirmWrites: false
+    })
+    expect(await repo.create(input)).toMatchObject({
+      tools: [],
+      workspacePath: null,
+      confirmWrites: true
+    })
+  })
+
   it('duplicates an agent under a new id', async () => {
     const repo = new AgentsRepository(database.db, () => clock++)
     const original = await repo.create(input)

@@ -1,21 +1,24 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useBlocker, useNavigate } from '@tanstack/react-router'
-import { Check, ChevronRight, Copy, Trash2 } from 'lucide-react'
+import { Check, ChevronRight, Copy, File, FilePen, Folder, Globe, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
-import { Controller, useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch, type Control } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
   agentColors,
-  agentInputSchema,
+  agentFormSchema,
   defaultAgentInput,
+  needsWorkspace,
+  toolIds,
   efforts,
   toAgentInput,
   SYSTEM_PROMPT_MAX,
   type Agent,
-  type AgentInput
+  type AgentInput,
+  type ToolId
 } from '@shared/agents'
 import { DEFAULT_MODEL } from '@shared/models'
 import { AgentAvatar } from '@/components/agent-avatar'
@@ -27,7 +30,8 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Card, Field } from '@/components/ui/field'
 import { Input, Select, Textarea } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
-import { queries, useDeleteAgent, useDuplicateAgent, useSaveAgent } from '@/lib/api'
+import { Switch } from '@/components/ui/switch'
+import { api, queries, useDeleteAgent, useDuplicateAgent, useSaveAgent } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 /** Route for /agents/new: waits for the default model before showing the form. */
@@ -65,7 +69,7 @@ function AgentEditor({ agent, initial }: { agent?: Agent; initial: AgentInput })
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const form = useForm<AgentInput>({
-    resolver: zodResolver(agentInputSchema),
+    resolver: zodResolver(agentFormSchema),
     defaultValues: initial,
     mode: 'onSubmit'
   })
@@ -88,7 +92,14 @@ function AgentEditor({ agent, initial }: { agent?: Agent; initial: AgentInput })
           if (!agent)
             void navigate({ to: '/agents/$agentId', params: { agentId: saved.id }, replace: true })
         },
-        onError: () => toast.error(t('errors.unknown'))
+        onError: (error) =>
+          toast.error(
+            t(
+              String(error).includes('workspace_not_allowed')
+                ? 'errors.workspace_not_allowed'
+                : 'errors.unknown'
+            )
+          )
       }
     )
   )
@@ -312,17 +323,26 @@ function AgentEditor({ agent, initial }: { agent?: Agent; initial: AgentInput })
                 </Field>
               </div>
             </Card>
+
+            <Card title={t('agents.tools')}>
+              <ToolsSection control={control} errorKey={errors.workspacePath?.message} />
+            </Card>
           </div>
         </div>
       </form>
 
       <TestChat
+        color={values.color}
         agent={{
           name: values.name,
-          color: values.color,
           systemPrompt: values.systemPrompt,
           model: values.model,
-          effort: values.effort
+          effort: values.effort,
+          maxSteps: Number.isFinite(values.maxSteps) ? values.maxSteps : initial.maxSteps,
+          maxCostUsd: Number.isFinite(values.maxCostUsd) ? values.maxCostUsd : initial.maxCostUsd,
+          tools: values.tools ?? [],
+          workspacePath: values.workspacePath ?? null,
+          confirmWrites: values.confirmWrites ?? true
         }}
       />
 
@@ -345,6 +365,145 @@ function AgentEditor({ agent, initial }: { agent?: Agent; initial: AgentInput })
           }}
         />
       )}
+    </div>
+  )
+}
+
+const toolMeta: Record<ToolId, { icon: typeof Globe; key: string }> = {
+  web_search: { icon: Globe, key: 'toolWebSearch' },
+  web_fetch: { icon: File, key: 'toolWebFetch' },
+  read_files: { icon: Folder, key: 'toolReadFiles' },
+  write_files: { icon: FilePen, key: 'toolWriteFiles' }
+}
+
+function ToolRow({
+  icon: Icon,
+  title,
+  hint,
+  children
+}: {
+  icon: typeof Globe
+  title: string
+  hint: string
+  children: ReactNode
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted">
+        <Icon className="size-4 text-secondary" aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">{title}</p>
+        <p className="text-small text-muted-foreground">{hint}</p>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function ToolsSection({ control, errorKey }: { control: Control<AgentInput>; errorKey?: string }) {
+  const { t } = useTranslation()
+  const tools = useWatch({ control, name: 'tools' })
+  const fileTools = needsWorkspace(tools)
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Controller
+        control={control}
+        name="tools"
+        render={({ field }) => (
+          <>
+            {toolIds.map((id) => {
+              const meta = toolMeta[id]
+              const on = field.value.includes(id)
+              return (
+                <ToolRow
+                  key={id}
+                  icon={meta.icon}
+                  title={t(`agents.${meta.key}`)}
+                  hint={t(`agents.${meta.key}Hint`)}
+                >
+                  <Switch
+                    label={t(`agents.${meta.key}`)}
+                    checked={on}
+                    onChange={(next) =>
+                      field.onChange(
+                        next
+                          ? toolIds.filter((tool) => tool === id || field.value.includes(tool))
+                          : field.value.filter((tool) => tool !== id)
+                      )
+                    }
+                  />
+                </ToolRow>
+              )
+            })}
+          </>
+        )}
+      />
+
+      <Controller
+        control={control}
+        name="workspacePath"
+        render={({ field }) => (
+          <Field
+            label={t('agents.workspace')}
+            hint={t('agents.workspaceHint')}
+            error={errorKey ? t('agents.workspaceRequired') : undefined}
+          >
+            <div className="flex gap-2">
+              <div
+                className={cn(
+                  'flex h-8 min-w-0 flex-1 items-center rounded-md border border-default px-2.5 font-mono text-small',
+                  !field.value && 'text-muted-foreground',
+                  errorKey && 'border-danger'
+                )}
+                title={field.value ?? undefined}
+                data-testid="workspace-path"
+              >
+                <span className="truncate">{field.value ?? t('agents.workspaceNone')}</span>
+              </div>
+              {field.value && (
+                <Button
+                  variant="ghost"
+                  aria-label={t('agents.workspaceRemove')}
+                  onClick={() => field.onChange(null)}
+                >
+                  <X />
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                onClick={async () => {
+                  const folder = await api.dialog.pickFolder()
+                  if (folder) field.onChange(folder)
+                }}
+              >
+                <Folder />
+                {t('agents.workspaceChoose')}
+              </Button>
+            </div>
+          </Field>
+        )}
+      />
+
+      <Controller
+        control={control}
+        name="confirmWrites"
+        render={({ field }) => (
+          <ToolRow
+            icon={Check}
+            title={t('agents.confirmWrites')}
+            hint={t('agents.confirmWritesHint')}
+          >
+            <Switch
+              label={t('agents.confirmWrites')}
+              checked={field.value}
+              disabled={!fileTools || !tools.includes('write_files')}
+              onChange={field.onChange}
+            />
+          </ToolRow>
+        )}
+      />
     </div>
   )
 }
