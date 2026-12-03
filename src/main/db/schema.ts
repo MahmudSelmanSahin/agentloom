@@ -10,6 +10,9 @@ export const agents = sqliteTable('agents', {
   effort: text('effort').notNull(),
   maxSteps: integer('max_steps').notNull(),
   maxCostUsd: real('max_cost_usd').notNull(),
+  tools: text('tools', { mode: 'json' }).$type<string[]>().notNull().default([]),
+  workspacePath: text('workspace_path'),
+  confirmWrites: integer('confirm_writes', { mode: 'boolean' }).notNull().default(true),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull()
 })
