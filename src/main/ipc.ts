@@ -1,7 +1,51 @@
-import { app, ipcMain, nativeTheme } from 'electron'
-import { IpcChannel, appInfoSchema, themeSourceSchema, type AppInfo } from '@shared/ipc'
+import { app, ipcMain, nativeTheme, type IpcMainInvokeEvent } from 'electron'
+import { z } from 'zod'
+import { agentIdSchema, agentInputSchema, agentUpdateSchema } from '@shared/agents'
+import {
+  IpcChannel,
+  apiKeySchema,
+  appInfoSchema,
+  chatIdSchema,
+  chatStartSchema,
+  preferencesSchema,
+  themeSourceSchema,
+  type AppInfo,
+  type KeyTestResult,
+  type Preferences
+} from '@shared/ipc'
+import { DEFAULT_MODEL, knownModels, type ModelInfo } from '@shared/models'
+import type { AgentsRepository } from './agents'
+import type { ChatService } from './chat'
+import type { ClaudeAccount } from './claude'
+import { ProviderError } from './providers/types'
+import type { SettingsStore } from './settings'
 
-export function registerIpcHandlers(): void {
+export interface Services {
+  agents: AgentsRepository
+  settings: SettingsStore
+  claude: ClaudeAccount
+  chat: ChatService
+}
+
+const PREFERENCES = 'preferences'
+
+async function readPreferences(settings: SettingsStore): Promise<Preferences> {
+  const saved = (await settings.get<Partial<Preferences>>(PREFERENCES)) ?? {}
+  return preferencesSchema.parse({ defaultModel: DEFAULT_MODEL, onboardingDone: false, ...saved })
+}
+
+/** Registers a handler whose input is parsed with `schema` before use. */
+function handle<S extends z.ZodType, R>(
+  channel: string,
+  schema: S,
+  handler: (input: z.infer<S>, event: IpcMainInvokeEvent) => R
+): void {
+  ipcMain.handle(channel, (event, input: unknown) => handler(schema.parse(input), event))
+}
+
+export function registerIpcHandlers(services: Services): void {
+  const { agents, settings, claude, chat } = services
+
   ipcMain.handle(IpcChannel.appGetInfo, (): AppInfo => {
     return appInfoSchema.parse({
       name: app.getName(),
@@ -10,7 +54,57 @@ export function registerIpcHandlers(): void {
     })
   })
 
-  ipcMain.handle(IpcChannel.themeSet, (_event, input: unknown): void => {
-    nativeTheme.themeSource = themeSourceSchema.parse(input)
+  handle(IpcChannel.themeSet, themeSourceSchema, (source) => {
+    nativeTheme.themeSource = source
   })
+
+  // Agents
+  ipcMain.handle(IpcChannel.agentsList, () => agents.list())
+  handle(IpcChannel.agentsGet, agentIdSchema, (id) => agents.get(id))
+  handle(IpcChannel.agentsCreate, agentInputSchema, (input) => agents.create(input))
+  handle(IpcChannel.agentsUpdate, agentUpdateSchema, ({ id, input }) => agents.update(id, input))
+  handle(
+    IpcChannel.agentsDuplicate,
+    z.object({ id: agentIdSchema, suffix: z.string().max(20) }),
+    ({ id, suffix }) => agents.duplicate(id, suffix)
+  )
+  handle(IpcChannel.agentsDelete, agentIdSchema, (id) => agents.remove(id))
+
+  // Claude account. The key goes in; only a status comes back out.
+  ipcMain.handle(IpcChannel.claudeStatus, () => claude.status())
+  handle(IpcChannel.claudeSetKey, apiKeySchema, (key) => claude.setKey(key))
+  ipcMain.handle(IpcChannel.claudeClearKey, () => claude.clearKey())
+  handle(IpcChannel.claudeTestKey, apiKeySchema.optional(), async (key): Promise<KeyTestResult> => {
+    try {
+      const provider = await claude.provider(key)
+      return { ok: true, models: await provider.listModels() }
+    } catch (error) {
+      return { ok: false, code: error instanceof ProviderError ? error.code : 'unknown' }
+    }
+  })
+  ipcMain.handle(IpcChannel.claudeModels, async (): Promise<ModelInfo[]> => {
+    try {
+      const models = await (await claude.provider()).listModels()
+      return models.length > 0 ? models : knownModels
+    } catch {
+      return knownModels
+    }
+  })
+
+  // Preferences
+  ipcMain.handle(IpcChannel.preferencesGet, () => readPreferences(settings))
+  handle(IpcChannel.preferencesSet, preferencesSchema.partial(), async (patch) => {
+    const next = { ...(await readPreferences(settings)), ...patch }
+    await settings.set(PREFERENCES, next)
+    return next
+  })
+
+  // Test chat: the reply streams back on `chat:event`.
+  handle(IpcChannel.chatStart, chatStartSchema, (request, event) => {
+    const sender = event.sender
+    void chat.start(request, (chatEvent) => {
+      if (!sender.isDestroyed()) sender.send(IpcChannel.chatEvent, chatEvent)
+    })
+  })
+  handle(IpcChannel.chatCancel, chatIdSchema, (chatId) => chat.cancel(chatId))
 }
