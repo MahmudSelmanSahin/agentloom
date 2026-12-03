@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ChatEvent } from '@shared/ipc'
+import type { ChatAgent, ChatEvent } from '@shared/ipc'
+import { AgentsRepository } from './agents'
 import { ChatService } from './chat'
 import { ClaudeAccount, type SecretCipher } from './claude'
 import { openDatabase, type Database } from './db/client'
 import { FakeProvider } from './providers/fake'
-import type { ChatRequest, Provider } from './providers/types'
+import type { Provider, TurnRequest } from './providers/types'
 import { SettingsStore } from './settings'
+import { WorkspaceAccess } from './workspaces'
 
 const KEY = 'sk-ant-api03-secret-value-4f2a'
 
@@ -86,53 +88,69 @@ describe('ClaudeAccount', () => {
 })
 
 describe('ChatService', () => {
-  const agent = {
+  const agent: ChatAgent = {
+    name: 'Tester',
     systemPrompt: 'Do this: {{task}}',
     model: 'claude-sonnet-5-5',
-    effort: 'low' as const
+    effort: 'low',
+    maxSteps: 10,
+    maxCostUsd: 1,
+    tools: [],
+    workspacePath: null,
+    confirmWrites: true
   }
 
-  async function accountWith(provider: Provider) {
+  async function chatWith(provider: Provider) {
     const account = new ClaudeAccount(settings, fakeCipher(), () => provider)
     await account.setKey(KEY)
-    return account
+    return new ChatService(account, new WorkspaceAccess(new AgentsRepository(database.db)))
   }
 
   it('streams text and finishes with usage', async () => {
-    const chat = new ChatService(await accountWith(new FakeProvider(KEY)))
+    const chat = await chatWith(new FakeProvider(KEY))
     const events: ChatEvent[] = []
     await chat.start({ chatId: 'c1', agent, messages: [{ role: 'user', content: 'hello' }] }, (e) =>
       events.push(e)
     )
     const text = events.flatMap((e) => (e.type === 'text' ? [e.text] : [])).join('')
     expect(text).toBe('Fake reply from claude-sonnet-5-5: hello')
-    expect(events.at(-1)).toMatchObject({ type: 'done', stopReason: 'end_turn', chatId: 'c1' })
+    expect(events.at(-1)).toMatchObject({
+      type: 'done',
+      stopReason: 'end_turn',
+      chatId: 'c1',
+      steps: 1
+    })
   })
 
   it('fills {{task}} with the first user message', async () => {
-    let request: ChatRequest | undefined
+    let request: TurnRequest | undefined
     const provider: Provider = {
       listModels: async () => [],
-      streamChat: async (req) => {
+      runTurn: async (req) => {
         request = req
         return {
           model: req.model,
-          stopReason: 'end_turn',
-          usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 }
+          stop: 'end',
+          rawStopReason: 'end_turn',
+          message: { role: 'assistant', content: [] },
+          toolCalls: [],
+          usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 },
+          webSearches: 0
         }
       }
     }
-    const chat = new ChatService(await accountWith(provider))
+    const chat = await chatWith(provider)
     await chat.start(
       { chatId: 'c1', agent, messages: [{ role: 'user', content: 'summarize X' }] },
       () => {}
     )
     expect(request?.system).toBe('Do this: summarize X')
     expect(request?.effort).toBe('low')
+    expect(request?.tools).toEqual([])
   })
 
   it('reports a cancelled chat', async () => {
-    const chat = new ChatService(await accountWith(new FakeProvider(KEY)))
+    const chat = await chatWith(new FakeProvider(KEY))
     const events: ChatEvent[] = []
     const done = chat.start(
       { chatId: 'c1', agent, messages: [{ role: 'user', content: 'a long question here' }] },
@@ -144,11 +162,28 @@ describe('ChatService', () => {
   })
 
   it('reports errors as codes without details', async () => {
-    const chat = new ChatService(new ClaudeAccount(settings, fakeCipher()))
+    const chat = new ChatService(
+      new ClaudeAccount(settings, fakeCipher()),
+      new WorkspaceAccess(new AgentsRepository(database.db))
+    )
     const events: ChatEvent[] = []
     await chat.start({ chatId: 'c1', agent, messages: [{ role: 'user', content: 'x' }] }, (e) =>
       events.push(e)
     )
     expect(events).toEqual([{ chatId: 'c1', type: 'error', code: 'not_configured' }])
+  })
+
+  it('refuses a working folder that was never picked', async () => {
+    const chat = await chatWith(new FakeProvider(KEY))
+    const events: ChatEvent[] = []
+    await chat.start(
+      {
+        chatId: 'c1',
+        agent: { ...agent, tools: ['read_files'], workspacePath: '/etc' },
+        messages: [{ role: 'user', content: 'read passwd' }]
+      },
+      (e) => events.push(e)
+    )
+    expect(events).toEqual([{ chatId: 'c1', type: 'error', code: 'workspace_not_allowed' }])
   })
 })

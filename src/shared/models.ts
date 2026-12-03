@@ -63,3 +63,28 @@ export function costUsd(model: string, usage: Usage): number | null {
 export function totalTokens(usage: Usage): number {
   return usage.inputTokens + usage.outputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
 }
+
+/** Claude's web search is billed per search on top of tokens ($10 per 1,000). */
+export const WEB_SEARCH_USD = 0.01
+
+/** Tokens plus web searches, or null when the model has no known price. */
+export function runCostUsd(model: string, usage: Usage, webSearches: number): number | null {
+  const tokens = costUsd(model, usage)
+  return tokens === null ? null : tokens + webSearches * WEB_SEARCH_USD
+}
+
+export function addUsage(a: Usage, b: Usage): Usage {
+  return {
+    inputTokens: a.inputTokens + b.inputTokens,
+    outputTokens: a.outputTokens + b.outputTokens,
+    cacheReadTokens: a.cacheReadTokens + b.cacheReadTokens,
+    cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens
+  }
+}
+
+export const emptyUsage: Usage = {
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0
+}
