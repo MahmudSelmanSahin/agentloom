@@ -58,7 +58,9 @@
     "network": "Can't reach Claude. Check your internet connection.",
     "not_configured": "Connect Claude in Settings first.",
     "encryption_unavailable": "This computer has no system keychain, so the key can't be stored safely.",
-    "unknown": "Something went wrong. Try again."
+    "unknown": "Something went wrong. Try again.",
+    "workspace_not_allowed": "Choose the working folder again with “Choose…”.",
+    "workspace_missing": "The working folder no longer exists. Choose another one."
   },
   "claude": {
     "connected": "Claude connected",
@@ -124,10 +126,27 @@
     "effortMedium": "Medium",
     "effortHigh": "High",
     "maxSteps": "Max steps",
-    "maxStepsHint": "Stops the agent after this many tool calls.",
+    "maxStepsHint": "Stops the agent after this many model turns.",
     "maxCost": "Max cost per run",
     "maxCostHint": "The run stops when it reaches this amount.",
-    "nameRequired": "Give the agent a name."
+    "nameRequired": "Give the agent a name.",
+    "tools": "Tools",
+    "toolWebSearch": "Web search",
+    "toolWebSearchHint": "Search the web with Claude’s built-in search. $10 per 1,000 searches.",
+    "toolWebFetch": "Read URL",
+    "toolWebFetchHint": "Open a web page and read its content.",
+    "toolReadFiles": "Read files",
+    "toolReadFilesHint": "List and read files inside the working folder.",
+    "toolWriteFiles": "Write files",
+    "toolWriteFilesHint": "Create or overwrite files inside the working folder.",
+    "workspace": "Working folder",
+    "workspaceHint": "File tools can only see this folder.",
+    "workspaceNone": "No folder chosen",
+    "workspaceChoose": "Choose…",
+    "workspaceRemove": "Remove folder",
+    "workspaceRequired": "Choose a working folder for the file tools.",
+    "confirmWrites": "Ask before writing",
+    "confirmWritesHint": "Show an Approve / Reject card before the agent writes a file."
   },
   "chat": {
     "title": "Test chat",
@@ -143,6 +162,38 @@
     "openSettings": "Open Settings",
     "refusal": "Claude declined to answer this request.",
     "truncated": "The answer was cut off at the length limit.",
-    "tokens": "{{value}} tokens"
+    "tokens": "{{value}} tokens",
+    "tool": {
+      "web_search": "Web search",
+      "web_fetch": "Read URL",
+      "list_files": "List files",
+      "read_file": "Read file",
+      "write_file": "Write file"
+    },
+    "toolResult": {
+      "results_one": "{{count}} result",
+      "results_other": "{{count}} results",
+      "lines_one": "{{count}} line",
+      "lines_other": "{{count}} lines",
+      "entries_one": "{{count}} item",
+      "entries_other": "{{count}} items",
+      "created": "created",
+      "replaced": "replaced",
+      "declined": "declined",
+      "waiting": "waiting for approval",
+      "running": "running…"
+    },
+    "approvalTitle": "{{name}} wants to write a file",
+    "moreLines_one": "… {{count}} more line",
+    "moreLines_other": "… {{count}} more lines",
+    "approve": "Approve",
+    "reject": "Reject",
+    "sources": "Sources",
+    "steps_one": "{{count}} step",
+    "steps_other": "{{count}} steps",
+    "searches_one": "{{count}} search",
+    "searches_other": "{{count}} searches",
+    "max_steps": "Stopped at the step limit. Raise “Max steps” to let it go further.",
+    "max_cost": "Stopped at the cost limit for this run."
   }
 }

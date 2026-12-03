@@ -58,7 +58,9 @@
     "network": "Claude'a ulaşılamıyor. İnternet bağlantını kontrol et.",
     "not_configured": "Önce Ayarlar'dan Claude'u bağla.",
     "encryption_unavailable": "Bu bilgisayarda sistem anahtarlığı yok, anahtar güvenle saklanamıyor.",
-    "unknown": "Bir şeyler ters gitti. Tekrar dene."
+    "unknown": "Bir şeyler ters gitti. Tekrar dene.",
+    "workspace_not_allowed": "Çalışma klasörünü “Seç…” ile yeniden seç.",
+    "workspace_missing": "Çalışma klasörü artık yok. Başka bir klasör seç."
   },
   "claude": {
     "connected": "Claude bağlı",
@@ -124,10 +126,27 @@
     "effortMedium": "Orta",
     "effortHigh": "Yüksek",
     "maxSteps": "En fazla adım",
-    "maxStepsHint": "Bu kadar araç çağrısından sonra ajan durur.",
+    "maxStepsHint": "Ajan bu kadar model turundan sonra durur.",
     "maxCost": "Çalıştırma başına en fazla maliyet",
     "maxCostHint": "Bu tutara ulaşınca çalıştırma durur.",
-    "nameRequired": "Ajana bir ad ver."
+    "nameRequired": "Ajana bir ad ver.",
+    "tools": "Araçlar",
+    "toolWebSearch": "Web arama",
+    "toolWebSearchHint": "Claude’un yerleşik aramasıyla web’de arar. 1.000 arama 10 $.",
+    "toolWebFetch": "URL okuma",
+    "toolWebFetchHint": "Bir web sayfasını açıp içeriğini okur.",
+    "toolReadFiles": "Dosya okuma",
+    "toolReadFilesHint": "Çalışma klasöründeki dosyaları listeler ve okur.",
+    "toolWriteFiles": "Dosya yazma",
+    "toolWriteFilesHint": "Çalışma klasöründe dosya oluşturur veya üzerine yazar.",
+    "workspace": "Çalışma klasörü",
+    "workspaceHint": "Dosya araçları sadece bu klasörü görebilir.",
+    "workspaceNone": "Klasör seçilmedi",
+    "workspaceChoose": "Seç…",
+    "workspaceRemove": "Klasörü kaldır",
+    "workspaceRequired": "Dosya araçları için bir çalışma klasörü seç.",
+    "confirmWrites": "Yazmadan önce sor",
+    "confirmWritesHint": "Ajan bir dosyaya yazmadan önce Onayla / Reddet kartı gösterilir."
   },
   "chat": {
     "title": "Test sohbeti",
@@ -143,6 +162,38 @@
     "openSettings": "Ayarları aç",
     "refusal": "Claude bu isteği yanıtlamayı reddetti.",
     "truncated": "Cevap uzunluk sınırında kesildi.",
-    "tokens": "{{value}} token"
+    "tokens": "{{value}} token",
+    "tool": {
+      "web_search": "Web arama",
+      "web_fetch": "URL okuma",
+      "list_files": "Dosyaları listele",
+      "read_file": "Dosya okuma",
+      "write_file": "Dosya yazma"
+    },
+    "toolResult": {
+      "results_one": "{{count}} sonuç",
+      "results_other": "{{count}} sonuç",
+      "lines_one": "{{count}} satır",
+      "lines_other": "{{count}} satır",
+      "entries_one": "{{count}} öğe",
+      "entries_other": "{{count}} öğe",
+      "created": "oluşturuldu",
+      "replaced": "güncellendi",
+      "declined": "reddedildi",
+      "waiting": "onay bekliyor",
+      "running": "çalışıyor…"
+    },
+    "approvalTitle": "{{name}} bir dosyaya yazmak istiyor",
+    "moreLines_one": "… {{count}} satır daha",
+    "moreLines_other": "… {{count}} satır daha",
+    "approve": "Onayla",
+    "reject": "Reddet",
+    "sources": "Kaynaklar",
+    "steps_one": "{{count}} tur",
+    "steps_other": "{{count}} tur",
+    "searches_one": "{{count}} arama",
+    "searches_other": "{{count}} arama",
+    "max_steps": "Tur sınırında durdu. Devam etmesi için “En fazla adım” değerini artır.",
+    "max_cost": "Bu çalıştırmanın maliyet sınırında durdu."
   }
 }

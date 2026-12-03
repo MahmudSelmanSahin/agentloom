@@ -4,13 +4,20 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { Copy, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import type { Agent } from '@shared/agents'
+import type { Agent, ToolId } from '@shared/agents'
 import { AgentAvatar } from '@/components/agent-avatar'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { Menu } from '@/components/ui/menu'
 import { queries, useDeleteAgent, useDuplicateAgent } from '@/lib/api'
+
+const toolLabelKey: Record<ToolId, string> = {
+  web_search: 'toolWebSearch',
+  web_fetch: 'toolWebFetch',
+  read_files: 'toolReadFiles',
+  write_files: 'toolWriteFiles'
+}
 
 function AgentCard({ agent, onDelete }: { agent: Agent; onDelete: (agent: Agent) => void }) {
   const { t } = useTranslation()
@@ -63,6 +70,18 @@ function AgentCard({ agent, onDelete }: { agent: Agent; onDelete: (agent: Agent)
         </div>
       </div>
       <p className="mt-3 line-clamp-1 min-h-5 text-secondary">{agent.role}</p>
+      {agent.tools.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-1" aria-label={t('agents.tools')}>
+          {agent.tools.map((tool) => (
+            <li
+              key={tool}
+              className="rounded-md border border-default px-1.5 py-0.5 text-caption text-secondary"
+            >
+              {t(`agents.${toolLabelKey[tool]}`)}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="mt-3 flex items-center gap-2 border-t border-default pt-3 text-small text-muted-foreground">
         <span className="rounded-full bg-muted px-2 py-0.5 font-medium text-secondary">
           {t('agents.idle')}
