@@ -1,6 +1,9 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Bot, Clock, History, Search, Settings, Workflow, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { queries } from '@/lib/api'
+import { ClaudeStatusCard } from './claude-status'
 import { Logo } from './logo'
 
 interface NavItem {
@@ -20,19 +23,23 @@ const itemClass =
   'flex h-8 items-center gap-2.5 rounded-md px-2 text-body text-secondary transition-colors hover:bg-hover hover:text-primary'
 const activeClass = 'bg-hover font-medium text-primary'
 
-function NavLink({ item }: { item: NavItem }) {
+function NavLink({ item, count }: { item: NavItem; count?: number }) {
   const { t } = useTranslation()
   const Icon = item.icon
   return (
     <Link to={item.to} className={itemClass} activeProps={{ className: activeClass }}>
       <Icon className="size-4" aria-hidden />
       {t(item.labelKey)}
+      {count !== undefined && count > 0 && (
+        <span className="ml-auto text-small text-muted-foreground">{count}</span>
+      )}
     </Link>
   )
 }
 
 export function Sidebar() {
   const { t } = useTranslation()
+  const { data: agents } = useQuery(queries.agents())
   return (
     <aside className="flex w-58 shrink-0 flex-col border-r border-default bg-sidebar">
       {/* Drag region doubles as the space for macOS window controls. */}
@@ -49,11 +56,16 @@ export function Sidebar() {
       </div>
       <nav className="flex flex-col gap-0.5 px-3" aria-label="Main">
         {mainNav.map((item) => (
-          <NavLink key={item.to} item={item} />
+          <NavLink
+            key={item.to}
+            item={item}
+            count={item.to === '/agents' ? agents?.length : undefined}
+          />
         ))}
       </nav>
       <div className="mt-auto px-3 pb-3">
         <NavLink item={{ to: '/settings', labelKey: 'nav.settings', icon: Settings }} />
+        <ClaudeStatusCard />
       </div>
     </aside>
   )
