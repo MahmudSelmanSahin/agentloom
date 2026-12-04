@@ -60,7 +60,10 @@
     "encryption_unavailable": "Bu bilgisayarda sistem anahtarlığı yok, anahtar güvenle saklanamıyor.",
     "unknown": "Bir şeyler ters gitti. Tekrar dene.",
     "workspace_not_allowed": "Çalışma klasörünü “Seç…” ile yeniden seç.",
-    "workspace_missing": "Çalışma klasörü artık yok. Başka bir klasör seç."
+    "workspace_missing": "Çalışma klasörü artık yok. Başka bir klasör seç.",
+    "ollama_unreachable": "Ollama'ya ulaşılamıyor. Kurulu ve çalışır durumda olduğundan emin ol.",
+    "model_not_found": "Bu model Ollama'da yüklü değil. Önce terminalde “ollama pull <model>” komutunu çalıştır.",
+    "model_no_tools": "Bu model araç kullanamıyor. Dosya araçlarını kapat ya da başka bir model seç."
   },
   "claude": {
     "connected": "Claude bağlı",
@@ -85,7 +88,8 @@
   "onboarding": {
     "welcome": "Agentloom'a hoş geldin",
     "intro": "Yapay zekâ ajanları oluştur, onları akışlara bağla ve işlerini yaptır. Başlamak için Claude hesabını bağla.",
-    "skip": "Şimdilik atla"
+    "skip": "Şimdilik atla",
+    "ollamaHint": "API anahtarın yok mu? Ollama ile yerel modelleri çalıştırabilirsin. Daha sonra Ayarlar'dan kurabilirsin."
   },
   "agents": {
     "search": "Ajan ara…",
@@ -146,7 +150,12 @@
     "workspaceRemove": "Klasörü kaldır",
     "workspaceRequired": "Dosya araçları için bir çalışma klasörü seç.",
     "confirmWrites": "Yazmadan önce sor",
-    "confirmWritesHint": "Ajan bir dosyaya yazmadan önce Onayla / Reddet kartı gösterilir."
+    "confirmWritesHint": "Ajan bir dosyaya yazmadan önce Onayla / Reddet kartı gösterilir.",
+    "modelGroupClaude": "Claude",
+    "modelGroupOllama": "Ollama (yerel)",
+    "ollamaNone": "Yerel model bulunamadı",
+    "toolLocalUnavailable": "Yerel modellerde kullanılamaz.",
+    "localChip": "Yerel"
   },
   "chat": {
     "title": "Test sohbeti",
@@ -194,6 +203,21 @@
     "searches_one": "{{count}} arama",
     "searches_other": "{{count}} arama",
     "max_steps": "Tur sınırında durdu. Devam etmesi için “En fazla adım” değerini artır.",
-    "max_cost": "Bu çalıştırmanın maliyet sınırında durdu."
+    "max_cost": "Bu çalıştırmanın maliyet sınırında durdu.",
+    "free": "ücretsiz"
+  },
+  "ollama": {
+    "title": "Ollama (yerel modeller)",
+    "body": "Açık modelleri bu bilgisayarda çalıştır. API anahtarı ve ücret yok.",
+    "url": "Sunucu adresi",
+    "test": "Bağlantıyı test et",
+    "testing": "Test ediliyor…",
+    "connected_one": "Bağlandı · {{count}} model bulundu",
+    "connected_other": "Bağlandı · {{count}} model bulundu",
+    "noModels": "Bağlandı ama yüklü model yok. Terminalde “ollama pull llama3.2” komutunu çalıştır.",
+    "remote": "Bu adres bu bilgisayarda değil. İstekler ve dosya içerikleri bu adrese gönderilir.",
+    "download": "Ollama'yı indir",
+    "saved": "Ollama adresi kaydedildi",
+    "invalidUrl": "http:// veya https:// ile başlayan bir adres gir."
   }
 }

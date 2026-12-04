@@ -35,6 +35,9 @@ export const errorCodeSchema = z.enum([
   'encryption_unavailable',
   'workspace_not_allowed',
   'workspace_missing',
+  'ollama_unreachable',
+  'model_not_found',
+  'model_no_tools',
   'unknown'
 ])
 export type ErrorCode = z.infer<typeof errorCodeSchema>
@@ -44,6 +47,31 @@ export const keyTestResultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(false), code: errorCodeSchema })
 ])
 export type KeyTestResult = z.infer<typeof keyTestResultSchema>
+
+/** Address of the Ollama server. Only http(s) URLs are accepted. */
+export const OLLAMA_DEFAULT_URL = 'http://localhost:11434'
+export const ollamaUrlSchema = z
+  .string()
+  .trim()
+  .max(300)
+  .refine((value) => {
+    try {
+      const url = new URL(value)
+      return (url.protocol === 'http:' || url.protocol === 'https:') && !url.username
+    } catch {
+      return false
+    }
+  }, 'invalid_url')
+
+/** True when the URL points at this computer. */
+export function isLocalUrl(value: string): boolean {
+  try {
+    const host = new URL(value).hostname
+    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]'
+  } catch {
+    return false
+  }
+}
 
 export const preferencesSchema = z.object({
   defaultModel: z.string(),
@@ -63,6 +91,7 @@ export const chatIdSchema = z.string().min(1).max(40)
 export const chatAgentSchema = agentInputSchema.pick({
   name: true,
   systemPrompt: true,
+  provider: true,
   model: true,
   effort: true,
   maxSteps: true,
@@ -160,6 +189,10 @@ export const IpcChannel = {
   claudeTestKey: 'claude:test-key',
   claudeClearKey: 'claude:clear-key',
   claudeModels: 'claude:models',
+  ollamaGetUrl: 'ollama:get-url',
+  ollamaSetUrl: 'ollama:set-url',
+  ollamaTest: 'ollama:test',
+  ollamaModels: 'ollama:models',
   preferencesGet: 'preferences:get',
   preferencesSet: 'preferences:set',
   chatStart: 'chat:start',
@@ -189,6 +222,15 @@ export interface AgentloomApi {
     testKey(key?: string): Promise<KeyTestResult>
     setKey(key: string): Promise<ClaudeStatus>
     clearKey(): Promise<ClaudeStatus>
+    models(): Promise<ModelInfo[]>
+  }
+
+  ollama: {
+    url(): Promise<string>
+    setUrl(url: string): Promise<string>
+    /** Checks a server without saving it. Omit the URL to check the saved one. */
+    test(url?: string): Promise<KeyTestResult>
+    /** Models installed in Ollama, or an empty list when it can't be reached. */
     models(): Promise<ModelInfo[]>
   }
 

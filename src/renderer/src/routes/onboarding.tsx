@@ -52,6 +52,9 @@ export function OnboardingPage() {
               </div>
             )}
           />
+          <p className="mt-4 text-center text-small text-muted-foreground">
+            {t('onboarding.ollamaHint')}
+          </p>
         </section>
         <footer className="mt-5 flex items-center gap-3 text-small text-muted-foreground">
           {languages.map((l) => (

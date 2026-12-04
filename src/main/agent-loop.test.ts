@@ -23,6 +23,7 @@ afterEach(() => rm(root, { recursive: true, force: true }))
 const baseAgent = (): ChatAgent => ({
   name: 'Tester',
   systemPrompt: '',
+  provider: 'anthropic',
   model: 'claude-sonnet-5-5',
   effort: 'medium',
   maxSteps: 10,
@@ -158,6 +159,21 @@ describe('runAgentLoop', () => {
     expect(result.stopReason).toBe('max_cost')
     // 1000 in × $2/M + 100 out × $10/M + 5 searches × $0.01
     expect(result.costUsd).toBeCloseTo(0.002 + 0.001 + 0.05)
+  })
+
+  it('runs local models without web tools, cost or a cost limit', async () => {
+    const call = { id: 't', name: 'list_files', input: {} }
+    const { provider, requests } = scripted([{ toolCalls: [call] }, {}])
+    const agent: ChatAgent = {
+      ...baseAgent(),
+      provider: 'ollama',
+      model: 'llama3.2',
+      tools: ['web_search', 'web_fetch', 'read_files'],
+      maxCostUsd: 0.01
+    }
+    const result = await run(provider, { agent }).result
+    expect(requests[0]?.serverTools).toEqual({ webSearch: false, webFetch: false })
+    expect(result).toMatchObject({ stopReason: 'end_turn', steps: 2, costUsd: 0 })
   })
 
   it('does not offer file tools without a working folder', async () => {

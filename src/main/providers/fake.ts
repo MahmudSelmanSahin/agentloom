@@ -22,15 +22,19 @@ const usage = (outputTokens: number) => ({
  *
  * It also fakes tool use: "read <path>" calls read_file and "write <path> <text>"
  * calls write_file when those tools are enabled; the next turn reports the result.
+ * It also stands in for Ollama, with a fixed list of local models.
  */
 export class FakeProvider implements Provider {
   private calls = 0
 
-  constructor(private readonly apiKey: string) {}
+  constructor(
+    private readonly apiKey: string,
+    private readonly models: ModelInfo[] = knownModels
+  ) {}
 
   async listModels(): Promise<ModelInfo[]> {
     if (!this.apiKey.startsWith('sk-ant-')) throw new ProviderError('invalid_key')
-    return knownModels
+    return this.models
   }
 
   private async stream(text: string, callbacks: TurnCallbacks, signal: AbortSignal) {

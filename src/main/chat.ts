@@ -2,6 +2,7 @@ import { renderSystemPrompt } from '@shared/agents'
 import type { Approval, ChatEvent, ChatStart } from '@shared/ipc'
 import { runAgentLoop, type WriteApprovalRequest } from './agent-loop'
 import type { ClaudeAccount } from './claude'
+import type { OllamaAccount } from './ollama'
 import { AbortedError, ProviderError } from './providers/types'
 import { ToolError } from './tools/workspace'
 import type { WorkspaceAccess } from './workspaces'
@@ -18,6 +19,7 @@ export class ChatService {
 
   constructor(
     private readonly account: ClaudeAccount,
+    private readonly ollama: OllamaAccount,
     private readonly workspaces: WorkspaceAccess
   ) {}
 
@@ -32,7 +34,8 @@ export class ChatService {
       if (!(await this.workspaces.isAllowed(agent.workspacePath))) {
         throw new ProviderError('workspace_not_allowed')
       }
-      const provider = await this.account.provider()
+      const provider =
+        agent.provider === 'ollama' ? await this.ollama.provider() : await this.account.provider()
       // In the test chat the first user message stands in for the task.
       const task = messages.find((m) => m.role === 'user')?.content ?? ''
       const result = await runAgentLoop({

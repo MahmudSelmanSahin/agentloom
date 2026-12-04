@@ -1,16 +1,24 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowRight, CircleCheck, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import type { AppInfo, ThemeSource } from '@shared/ipc'
+import {
+  isLocalUrl,
+  ollamaUrlSchema,
+  type AppInfo,
+  type KeyTestResult,
+  type ThemeSource
+} from '@shared/ipc'
 import { ClaudeKeyForm } from '@/components/claude-key-form'
 import { Page } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { Select } from '@/components/ui/input'
+import { Field } from '@/components/ui/field'
+import { Input, Select } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { languages, type Language } from '@/i18n'
-import { api, queries, useClearKey, useSetPreferences } from '@/lib/api'
+import { api, queries, useClearKey, useSetOllamaUrl, useSetPreferences } from '@/lib/api'
 import { readThemeSource, setThemeSource } from '@/lib/theme'
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -105,6 +113,126 @@ function ClaudeSection() {
   )
 }
 
+const OLLAMA_DOWNLOAD_URL = 'https://ollama.com/download'
+
+function OllamaSection() {
+  const { t } = useTranslation()
+  const client = useQueryClient()
+  const { data: savedUrl } = useQuery(queries.ollamaUrl())
+  const setUrl = useSetOllamaUrl()
+  const [draft, setDraft] = useState<string | null>(null)
+  const [testing, setTesting] = useState(false)
+  const [result, setResult] = useState<KeyTestResult | 'invalid' | null>(null)
+  const url = draft ?? savedUrl ?? ''
+
+  const test = async (value: string) => {
+    const parsed = ollamaUrlSchema.safeParse(value)
+    if (!parsed.success) {
+      setResult('invalid')
+      return
+    }
+    setTesting(true)
+    const outcome = await api.ollama.test(parsed.data)
+    setTesting(false)
+    setResult(outcome)
+    // Keep any address the user typed; it may simply not be running yet.
+    if (parsed.data !== savedUrl) {
+      setUrl.mutate(parsed.data, {
+        onSuccess: () => {
+          setDraft(null)
+          toast.success(t('ollama.saved'))
+        }
+      })
+    } else if (outcome.ok) {
+      void client.invalidateQueries({ queryKey: queries.ollamaModels().queryKey })
+    }
+  }
+
+  // The saved server is checked on open so the card shows whether it is running.
+  const { data: savedCheck } = useQuery({
+    queryKey: ['ollama', 'test', savedUrl],
+    queryFn: () => api.ollama.test(),
+    enabled: savedUrl !== undefined,
+    staleTime: 0
+  })
+
+  const shown = result ?? (draft === null ? (savedCheck ?? null) : null)
+  if (savedUrl === undefined) return null
+
+  return (
+    <section
+      className="mt-4 max-w-xl rounded-xl border border-default bg-surface px-5 py-4"
+      aria-labelledby="ollama-title"
+    >
+      <h2 id="ollama-title" className="text-title font-semibold">
+        {t('ollama.title')}
+      </h2>
+      <p className="mt-0.5 mb-4 text-small text-muted-foreground">{t('ollama.body')}</p>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void test(url.trim())
+        }}
+      >
+        <Field
+          label={t('ollama.url')}
+          htmlFor="ollama-url"
+          error={
+            shown === 'invalid'
+              ? t('ollama.invalidUrl')
+              : shown && !shown.ok
+                ? t(`errors.${shown.code}`)
+                : undefined
+          }
+        >
+          <div className="flex gap-2">
+            <Input
+              id="ollama-url"
+              spellCheck={false}
+              className="font-mono"
+              value={url}
+              aria-invalid={shown === 'invalid' || (shown !== null && !shown.ok)}
+              onChange={(e) => {
+                setDraft(e.target.value)
+                setResult(null)
+              }}
+            />
+            <Button type="submit" variant="secondary" disabled={testing || !url.trim()}>
+              {testing ? t('ollama.testing') : t('ollama.test')}
+            </Button>
+          </div>
+        </Field>
+        {shown && shown !== 'invalid' && shown.ok && (
+          <p className="flex items-center gap-1.5 text-small text-success">
+            <CircleCheck className="size-3.5" aria-hidden />
+            {shown.models.length > 0
+              ? t('ollama.connected', { count: shown.models.length })
+              : t('ollama.noModels')}
+          </p>
+        )}
+        {shown && shown !== 'invalid' && !shown.ok && shown.code === 'ollama_unreachable' && (
+          <a
+            href={OLLAMA_DOWNLOAD_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-1 text-small font-medium text-accent-foreground hover:underline"
+          >
+            {t('ollama.download')}
+            <ArrowRight className="size-3.5" aria-hidden />
+          </a>
+        )}
+        {url.trim() && !isLocalUrl(url.trim()) && shown !== 'invalid' && (
+          <p className="flex items-center gap-1.5 text-small text-warning">
+            <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+            {t('ollama.remote')}
+          </p>
+        )}
+      </form>
+    </section>
+  )
+}
+
 export function SettingsPage() {
   const { t, i18n } = useTranslation()
   const [theme, setTheme] = useState<ThemeSource>(readThemeSource)
@@ -122,6 +250,7 @@ export function SettingsPage() {
   return (
     <Page title={t('pages.settings.title')} description={t('pages.settings.description')}>
       <ClaudeSection />
+      <OllamaSection />
       <section className="mt-4 max-w-xl rounded-xl border border-default bg-surface px-5 py-2">
         <h2 className="pt-3 text-title font-semibold">{t('pages.settings.appearance')}</h2>
         <div className="divide-y divide-default">

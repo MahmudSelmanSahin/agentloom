@@ -6,6 +6,7 @@ import { ChatService } from './chat'
 import { ClaudeAccount } from './claude'
 import { openDatabase } from './db/client'
 import { registerIpcHandlers } from './ipc'
+import { OllamaAccount } from './ollama'
 import { SettingsStore } from './settings'
 import { WorkspaceAccess } from './workspaces'
 import { createMainWindow } from './window'
@@ -35,8 +36,9 @@ void app.whenReady().then(() => {
   const claude = new ClaudeAccount(settings, cipher)
   const agents = new AgentsRepository(database.db)
   const workspaces = new WorkspaceAccess(agents)
-  const chat = new ChatService(claude, workspaces)
-  registerIpcHandlers({ agents, settings, claude, chat, workspaces })
+  const ollama = new OllamaAccount(settings)
+  const chat = new ChatService(claude, ollama, workspaces)
+  registerIpcHandlers({ agents, settings, claude, ollama, chat, workspaces })
 
   let win = createMainWindow()
 

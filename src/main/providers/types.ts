@@ -71,7 +71,7 @@ export interface TurnCallbacks {
   onServerTool(event: ServerToolEvent): void
 }
 
-/** A model provider. Claude today; OpenAI or Ollama can implement this later. */
+/** A model provider: Anthropic's API or a local Ollama server. */
 export interface Provider {
   listModels(): Promise<ModelInfo[]>
   /** Runs one model turn. The agent loop decides whether to run another. */
@@ -80,8 +80,11 @@ export interface Provider {
 
 /** Errors a provider throws, mapped to codes the UI can translate. */
 export class ProviderError extends Error {
-  constructor(readonly code: ErrorCode) {
-    super(code)
+  constructor(
+    readonly code: ErrorCode,
+    options?: ErrorOptions
+  ) {
+    super(code, options)
     this.name = 'ProviderError'
   }
 }

@@ -6,6 +6,7 @@ export const agents = sqliteTable('agents', {
   role: text('role').notNull().default(''),
   color: text('color').notNull(),
   systemPrompt: text('system_prompt').notNull().default(''),
+  provider: text('provider').notNull().default('anthropic'),
   model: text('model').notNull(),
   effort: text('effort').notNull(),
   maxSteps: integer('max_steps').notNull(),

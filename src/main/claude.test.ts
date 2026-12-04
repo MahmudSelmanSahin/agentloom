@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ChatAgent, ChatEvent } from '@shared/ipc'
 import { AgentsRepository } from './agents'
 import { ChatService } from './chat'
+import { OllamaAccount } from './ollama'
 import { ClaudeAccount, type SecretCipher } from './claude'
 import { openDatabase, type Database } from './db/client'
 import { FakeProvider } from './providers/fake'
@@ -91,6 +92,7 @@ describe('ChatService', () => {
   const agent: ChatAgent = {
     name: 'Tester',
     systemPrompt: 'Do this: {{task}}',
+    provider: 'anthropic',
     model: 'claude-sonnet-5-5',
     effort: 'low',
     maxSteps: 10,
@@ -103,7 +105,11 @@ describe('ChatService', () => {
   async function chatWith(provider: Provider) {
     const account = new ClaudeAccount(settings, fakeCipher(), () => provider)
     await account.setKey(KEY)
-    return new ChatService(account, new WorkspaceAccess(new AgentsRepository(database.db)))
+    return new ChatService(
+      account,
+      new OllamaAccount(settings, () => provider),
+      new WorkspaceAccess(new AgentsRepository(database.db))
+    )
   }
 
   it('streams text and finishes with usage', async () => {
@@ -120,6 +126,31 @@ describe('ChatService', () => {
       chatId: 'c1',
       steps: 1
     })
+  })
+
+  it('runs local agents through Ollama without a Claude key', async () => {
+    const chat = new ChatService(
+      new ClaudeAccount(settings, fakeCipher()),
+      new OllamaAccount(settings, () => new FakeProvider(KEY)),
+      new WorkspaceAccess(new AgentsRepository(database.db))
+    )
+    const events: ChatEvent[] = []
+    await chat.start(
+      {
+        chatId: 'c1',
+        agent: { ...agent, provider: 'ollama', model: 'llama3.2' },
+        messages: [{ role: 'user', content: 'hi' }]
+      },
+      (e) => events.push(e)
+    )
+    expect(events.at(-1)).toMatchObject({ type: 'done', model: 'llama3.2', costUsd: 0 })
+  })
+
+  it('stores the Ollama address', async () => {
+    const ollama = new OllamaAccount(settings)
+    expect(await ollama.url()).toBe('http://localhost:11434')
+    await ollama.setUrl('http://192.168.1.20:11434')
+    expect(await ollama.url()).toBe('http://192.168.1.20:11434')
   })
 
   it('fills {{task}} with the first user message', async () => {
@@ -164,6 +195,7 @@ describe('ChatService', () => {
   it('reports errors as codes without details', async () => {
     const chat = new ChatService(
       new ClaudeAccount(settings, fakeCipher()),
+      new OllamaAccount(settings),
       new WorkspaceAccess(new AgentsRepository(database.db))
     )
     const events: ChatEvent[] = []
