@@ -8,6 +8,7 @@ import {
   appInfoSchema,
   chatIdSchema,
   chatStartSchema,
+  ollamaUrlSchema,
   preferencesSchema,
   themeSourceSchema,
   type AppInfo,
@@ -18,6 +19,7 @@ import { DEFAULT_MODEL, knownModels, type ModelInfo } from '@shared/models'
 import type { AgentsRepository } from './agents'
 import type { ChatService } from './chat'
 import type { ClaudeAccount } from './claude'
+import type { OllamaAccount } from './ollama'
 import { ProviderError } from './providers/types'
 import type { SettingsStore } from './settings'
 import type { WorkspaceAccess } from './workspaces'
@@ -26,6 +28,7 @@ export interface Services {
   agents: AgentsRepository
   settings: SettingsStore
   claude: ClaudeAccount
+  ollama: OllamaAccount
   chat: ChatService
   workspaces: WorkspaceAccess
 }
@@ -47,7 +50,7 @@ function handle<S extends z.ZodType, R>(
 }
 
 export function registerIpcHandlers(services: Services): void {
-  const { agents, settings, claude, chat, workspaces } = services
+  const { agents, settings, claude, ollama, chat, workspaces } = services
 
   const assertWorkspace = async (folder: string | null) => {
     if (!(await workspaces.isAllowed(folder))) throw new Error('workspace_not_allowed')
@@ -101,6 +104,25 @@ export function registerIpcHandlers(services: Services): void {
       return models.length > 0 ? models : knownModels
     } catch {
       return knownModels
+    }
+  })
+
+  // Ollama: a local server, so only its address is stored.
+  ipcMain.handle(IpcChannel.ollamaGetUrl, () => ollama.url())
+  handle(IpcChannel.ollamaSetUrl, ollamaUrlSchema, (url) => ollama.setUrl(url))
+  handle(IpcChannel.ollamaTest, ollamaUrlSchema.optional(), async (url): Promise<KeyTestResult> => {
+    try {
+      const provider = await ollama.provider(url)
+      return { ok: true, models: await provider.listModels() }
+    } catch (error) {
+      return { ok: false, code: error instanceof ProviderError ? error.code : 'unknown' }
+    }
+  })
+  ipcMain.handle(IpcChannel.ollamaModels, async (): Promise<ModelInfo[]> => {
+    try {
+      return await (await ollama.provider()).listModels()
+    } catch {
+      return []
     }
   })
 

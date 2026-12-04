@@ -93,10 +93,14 @@ export async function runAgentLoop(options: LoopOptions): Promise<LoopResult> {
   if (canRead || canWrite) tools.push(fileToolSpecs.list_files)
   if (canRead) tools.push(fileToolSpecs.read_file)
   if (canWrite) tools.push(fileToolSpecs.write_file)
+  // Web search and fetch run on Anthropic's servers; local models don't get them.
+  const onAnthropic = agent.provider === 'anthropic'
   const serverTools = {
-    webSearch: agent.tools.includes('web_search'),
-    webFetch: agent.tools.includes('web_fetch')
+    webSearch: onAnthropic && agent.tools.includes('web_search'),
+    webFetch: onAnthropic && agent.tools.includes('web_fetch')
   }
+  // Local models are free; Claude models are priced per token and search.
+  const cost = () => (onAnthropic ? runCostUsd(model, usage, webSearches) : 0)
 
   const messages: TurnMessage[] = options.messages.map((m) => ({
     role: m.role,
@@ -116,13 +120,13 @@ export async function runAgentLoop(options: LoopOptions): Promise<LoopResult> {
     usage,
     steps,
     webSearches,
-    costUsd: runCostUsd(model, usage, webSearches),
+    costUsd: cost(),
     sources: [...sources.values()]
   })
 
   const overLimit = (): string | null => {
-    const cost = runCostUsd(model, usage, webSearches)
-    if (cost !== null && cost >= agent.maxCostUsd) return LIMIT_COST
+    const spent = cost()
+    if (onAnthropic && spent !== null && spent >= agent.maxCostUsd) return LIMIT_COST
     if (steps >= agent.maxSteps) return LIMIT_STEPS
     return null
   }

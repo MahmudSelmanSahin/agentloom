@@ -9,6 +9,7 @@ import {
   chatStartSchema,
   claudeStatusSchema,
   keyTestResultSchema,
+  ollamaUrlSchema,
   preferencesSchema,
   themeSourceSchema,
   type AgentloomApi,
@@ -46,6 +47,18 @@ const api: AgentloomApi = {
     setKey: (key) => invoke(claudeStatusSchema, IpcChannel.claudeSetKey, key),
     clearKey: () => invoke(claudeStatusSchema, IpcChannel.claudeClearKey),
     models: () => invoke(z.array(modelInfoSchema), IpcChannel.claudeModels)
+  },
+
+  ollama: {
+    url: () => invoke(z.string(), IpcChannel.ollamaGetUrl),
+    setUrl: (url) => invoke(z.string(), IpcChannel.ollamaSetUrl, ollamaUrlSchema.parse(url)),
+    test: (url) =>
+      invoke(
+        keyTestResultSchema,
+        IpcChannel.ollamaTest,
+        url === undefined ? undefined : ollamaUrlSchema.parse(url)
+      ),
+    models: () => invoke(z.array(modelInfoSchema), IpcChannel.ollamaModels)
   },
 
   preferences: {
