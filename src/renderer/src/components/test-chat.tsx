@@ -304,7 +304,8 @@ export function TestChat({ agent, color }: { agent: ChatAgent; color: AgentColor
     void api.chat.approve({ chatId, callId, approved })
   }
 
-  const connected = status?.configured ?? false
+  // Local models need no key; a missing Ollama shows up as an error instead.
+  const connected = agent.provider === 'ollama' || (status?.configured ?? false)
   const agentName = agent.name || t('agents.untitled')
 
   return (
@@ -404,7 +405,11 @@ export function TestChat({ agent, color }: { agent: ChatAgent; color: AgentColor
                         t('chat.tokens', {
                           value: formatNumber(totalTokens(turn.stats.usage), i18n.language)
                         }),
-                        turn.stats.costUsd === null ? null : formatUsd(turn.stats.costUsd),
+                        turn.stats.costUsd === null
+                          ? null
+                          : agent.provider === 'ollama'
+                            ? t('chat.free')
+                            : formatUsd(turn.stats.costUsd),
                         turn.stats.steps > 1 ? t('chat.steps', { count: turn.stats.steps }) : null,
                         turn.stats.webSearches > 0
                           ? t('chat.searches', { count: turn.stats.webSearches })

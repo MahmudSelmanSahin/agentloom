@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useBlocker, useNavigate } from '@tanstack/react-router'
 import { Check, ChevronRight, Copy, File, FilePen, Folder, Globe, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
-import { Controller, useForm, useWatch, type Control } from 'react-hook-form'
+import { Controller, useForm, useWatch, type Control, type UseFormSetValue } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
@@ -15,12 +15,14 @@ import {
   toolIds,
   efforts,
   toAgentInput,
+  toolAvailable,
   SYSTEM_PROMPT_MAX,
   type Agent,
   type AgentInput,
+  type ProviderId,
   type ToolId
 } from '@shared/agents'
-import { DEFAULT_MODEL } from '@shared/models'
+import { DEFAULT_MODEL, type ModelInfo } from '@shared/models'
 import { AgentAvatar } from '@/components/agent-avatar'
 import { agentColorVar } from '@/lib/agent-colors'
 import { TestChat } from '@/components/test-chat'
@@ -34,11 +36,25 @@ import { Switch } from '@/components/ui/switch'
 import { api, queries, useDeleteAgent, useDuplicateAgent, useSaveAgent } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
-/** Route for /agents/new: waits for the default model before showing the form. */
+/**
+ * Route for /agents/new: waits for the default model before showing the form.
+ * Without a Claude key, a new agent starts on a local model when one exists.
+ */
 export function NewAgentPage() {
   const { data: prefs } = useQuery(queries.preferences())
-  if (!prefs) return null
-  return <AgentEditor initial={defaultAgentInput(prefs.defaultModel || DEFAULT_MODEL)} />
+  const { data: status } = useQuery(queries.claudeStatus())
+  const { data: localModels } = useQuery(queries.ollamaModels())
+  if (!prefs || !status || !localModels) return null
+  const local = !status.configured ? localModels[0] : undefined
+  return (
+    <AgentEditor
+      initial={
+        local
+          ? defaultAgentInput(local.id, 'ollama')
+          : defaultAgentInput(prefs.defaultModel || DEFAULT_MODEL)
+      }
+    />
+  )
 }
 
 /** Route for /agents/$agentId. */
@@ -66,6 +82,7 @@ function AgentEditor({ agent, initial }: { agent?: Agent; initial: AgentInput })
   const duplicate = useDuplicateAgent()
   const remove = useDeleteAgent()
   const { data: models = [] } = useQuery(queries.models())
+  const { data: localModels = [] } = useQuery(queries.ollamaModels())
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const form = useForm<AgentInput>({
@@ -73,7 +90,7 @@ function AgentEditor({ agent, initial }: { agent?: Agent; initial: AgentInput })
     defaultValues: initial,
     mode: 'onSubmit'
   })
-  const { register, control, handleSubmit, reset, formState } = form
+  const { register, control, handleSubmit, reset, formState, setValue } = form
   const values = useWatch({ control }) as AgentInput
   const { isDirty, errors } = formState
 
@@ -116,10 +133,7 @@ function AgentEditor({ agent, initial }: { agent?: Agent; initial: AgentInput })
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  // The saved model may not be in the fetched list (renamed, retired); keep it selectable.
-  const modelOptions = models.some((m) => m.id === values.model)
-    ? models
-    : [{ id: values.model, name: values.model }, ...models]
+  const local = values.provider === 'ollama'
 
   const promptLength = values.systemPrompt?.length ?? 0
 
@@ -258,15 +272,12 @@ function AgentEditor({ agent, initial }: { agent?: Agent; initial: AgentInput })
 
             <Card title={t('agents.modelLimits')}>
               <div className="grid grid-cols-2 gap-x-4 gap-y-5">
-                <Field label={t('agents.model')} htmlFor="agent-model">
-                  <Select id="agent-model" className="font-mono" {...register('model')}>
-                    {modelOptions.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.id}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
+                <ModelField
+                  values={values}
+                  setValue={setValue}
+                  claudeModels={models}
+                  localModels={localModels}
+                />
                 <Controller
                   control={control}
                   name="effort"
@@ -299,28 +310,30 @@ function AgentEditor({ agent, initial }: { agent?: Agent; initial: AgentInput })
                     {...register('maxSteps', { valueAsNumber: true })}
                   />
                 </Field>
-                <Field
-                  label={t('agents.maxCost')}
-                  htmlFor="agent-cost"
-                  hint={t('agents.maxCostHint')}
-                  error={errors.maxCostUsd && '$0.01–$100'}
-                >
-                  <div className="relative">
-                    <span className="pointer-events-none absolute top-1.5 left-2.5 text-muted-foreground">
-                      $
-                    </span>
-                    <Input
-                      id="agent-cost"
-                      type="number"
-                      min={0.01}
-                      max={100}
-                      step={0.01}
-                      className="pl-6"
-                      aria-invalid={!!errors.maxCostUsd}
-                      {...register('maxCostUsd', { valueAsNumber: true })}
-                    />
-                  </div>
-                </Field>
+                {!local && (
+                  <Field
+                    label={t('agents.maxCost')}
+                    htmlFor="agent-cost"
+                    hint={t('agents.maxCostHint')}
+                    error={errors.maxCostUsd && '$0.01–$100'}
+                  >
+                    <div className="relative">
+                      <span className="pointer-events-none absolute top-1.5 left-2.5 text-muted-foreground">
+                        $
+                      </span>
+                      <Input
+                        id="agent-cost"
+                        type="number"
+                        min={0.01}
+                        max={100}
+                        step={0.01}
+                        className="pl-6"
+                        aria-invalid={!!errors.maxCostUsd}
+                        {...register('maxCostUsd', { valueAsNumber: true })}
+                      />
+                    </div>
+                  </Field>
+                )}
               </div>
             </Card>
 
@@ -336,6 +349,7 @@ function AgentEditor({ agent, initial }: { agent?: Agent; initial: AgentInput })
         agent={{
           name: values.name,
           systemPrompt: values.systemPrompt,
+          provider: values.provider,
           model: values.model,
           effort: values.effort,
           maxSteps: Number.isFinite(values.maxSteps) ? values.maxSteps : initial.maxSteps,
@@ -369,6 +383,80 @@ function AgentEditor({ agent, initial }: { agent?: Agent; initial: AgentInput })
   )
 }
 
+/** Lists Claude and local models together; picking one also sets the provider. */
+function ModelField({
+  values,
+  setValue,
+  claudeModels,
+  localModels
+}: {
+  values: AgentInput
+  setValue: UseFormSetValue<AgentInput>
+  claudeModels: ModelInfo[]
+  localModels: ModelInfo[]
+}) {
+  const { t } = useTranslation()
+  // The saved model may not be in the fetched lists (renamed, removed); keep it selectable.
+  const withCurrent = (list: ModelInfo[], provider: ProviderId) =>
+    values.provider === provider && !list.some((m) => m.id === values.model)
+      ? [{ id: values.model, name: values.model }, ...list]
+      : list
+  const groups: { provider: ProviderId; label: string; models: ModelInfo[] }[] = [
+    {
+      provider: 'anthropic',
+      label: t('agents.modelGroupClaude'),
+      models: withCurrent(claudeModels, 'anthropic')
+    },
+    {
+      provider: 'ollama',
+      label: t('agents.modelGroupOllama'),
+      models: withCurrent(localModels, 'ollama')
+    }
+  ]
+
+  return (
+    <Field label={t('agents.model')} htmlFor="agent-model">
+      <Select
+        id="agent-model"
+        className="font-mono"
+        value={`${values.provider}:${values.model}`}
+        onChange={(e) => {
+          const [provider, ...rest] = e.target.value.split(':')
+          const next = provider === 'ollama' ? 'ollama' : 'anthropic'
+          const dirty = { shouldDirty: true }
+          setValue('provider', next, dirty)
+          setValue('model', rest.join(':'), dirty)
+          // Web tools need Claude; drop them when switching to a local model.
+          const tools = values.tools ?? []
+          if (tools.some((tool) => !toolAvailable(tool, next))) {
+            setValue(
+              'tools',
+              tools.filter((tool) => toolAvailable(tool, next)),
+              dirty
+            )
+          }
+        }}
+      >
+        {groups.map((group) => (
+          <optgroup key={group.provider} label={group.label}>
+            {group.models.length === 0 ? (
+              <option disabled value="">
+                {t('agents.ollamaNone')}
+              </option>
+            ) : (
+              group.models.map((m) => (
+                <option key={m.id} value={`${group.provider}:${m.id}`}>
+                  {m.id}
+                </option>
+              ))
+            )}
+          </optgroup>
+        ))}
+      </Select>
+    </Field>
+  )
+}
+
 const toolMeta: Record<ToolId, { icon: typeof Globe; key: string }> = {
   web_search: { icon: Globe, key: 'toolWebSearch' },
   web_fetch: { icon: File, key: 'toolWebFetch' },
@@ -380,15 +468,17 @@ function ToolRow({
   icon: Icon,
   title,
   hint,
+  disabled,
   children
 }: {
   icon: typeof Globe
   title: string
   hint: string
+  disabled?: boolean
   children: ReactNode
 }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className={cn('flex items-center gap-3', disabled && 'opacity-50')}>
       <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted">
         <Icon className="size-4 text-secondary" aria-hidden />
       </span>
@@ -404,6 +494,7 @@ function ToolRow({
 function ToolsSection({ control, errorKey }: { control: Control<AgentInput>; errorKey?: string }) {
   const { t } = useTranslation()
   const tools = useWatch({ control, name: 'tools' })
+  const provider = useWatch({ control, name: 'provider' })
   const fileTools = needsWorkspace(tools)
 
   return (
@@ -415,17 +506,20 @@ function ToolsSection({ control, errorKey }: { control: Control<AgentInput>; err
           <>
             {toolIds.map((id) => {
               const meta = toolMeta[id]
-              const on = field.value.includes(id)
+              const available = toolAvailable(id, provider)
+              const on = available && field.value.includes(id)
               return (
                 <ToolRow
                   key={id}
                   icon={meta.icon}
                   title={t(`agents.${meta.key}`)}
-                  hint={t(`agents.${meta.key}Hint`)}
+                  hint={available ? t(`agents.${meta.key}Hint`) : t('agents.toolLocalUnavailable')}
+                  disabled={!available}
                 >
                   <Switch
                     label={t(`agents.${meta.key}`)}
                     checked={on}
+                    disabled={!available}
                     onChange={(next) =>
                       field.onChange(
                         next

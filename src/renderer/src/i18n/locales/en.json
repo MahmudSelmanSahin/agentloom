@@ -60,7 +60,10 @@
     "encryption_unavailable": "This computer has no system keychain, so the key can't be stored safely.",
     "unknown": "Something went wrong. Try again.",
     "workspace_not_allowed": "Choose the working folder again with “Choose…”.",
-    "workspace_missing": "The working folder no longer exists. Choose another one."
+    "workspace_missing": "The working folder no longer exists. Choose another one.",
+    "ollama_unreachable": "Can't reach Ollama. Make sure it is installed and running.",
+    "model_not_found": "This model isn't installed in Ollama. Run “ollama pull <model>” in a terminal first.",
+    "model_no_tools": "This model can't use tools. Turn off the file tools or pick another model."
   },
   "claude": {
     "connected": "Claude connected",
@@ -85,7 +88,8 @@
   "onboarding": {
     "welcome": "Welcome to Agentloom",
     "intro": "Build AI agents, connect them into flows and let them work for you. Start by connecting your Claude account.",
-    "skip": "Skip for now"
+    "skip": "Skip for now",
+    "ollamaHint": "No API key? You can run local models with Ollama. Set it up later in Settings."
   },
   "agents": {
     "search": "Search agents…",
@@ -146,7 +150,12 @@
     "workspaceRemove": "Remove folder",
     "workspaceRequired": "Choose a working folder for the file tools.",
     "confirmWrites": "Ask before writing",
-    "confirmWritesHint": "Show an Approve / Reject card before the agent writes a file."
+    "confirmWritesHint": "Show an Approve / Reject card before the agent writes a file.",
+    "modelGroupClaude": "Claude",
+    "modelGroupOllama": "Ollama (local)",
+    "ollamaNone": "No local models found",
+    "toolLocalUnavailable": "Not available with local models.",
+    "localChip": "Local"
   },
   "chat": {
     "title": "Test chat",
@@ -194,6 +203,21 @@
     "searches_one": "{{count}} search",
     "searches_other": "{{count}} searches",
     "max_steps": "Stopped at the step limit. Raise “Max steps” to let it go further.",
-    "max_cost": "Stopped at the cost limit for this run."
+    "max_cost": "Stopped at the cost limit for this run.",
+    "free": "free"
+  },
+  "ollama": {
+    "title": "Ollama (local models)",
+    "body": "Run open models on this computer. No API key, no cost.",
+    "url": "Server address",
+    "test": "Test connection",
+    "testing": "Testing…",
+    "connected_one": "Connected · {{count}} model found",
+    "connected_other": "Connected · {{count}} models found",
+    "noModels": "Connected, but no models are installed. Run “ollama pull llama3.2” in a terminal.",
+    "remote": "This address is not on this computer. Prompts and file contents will be sent to it.",
+    "download": "Download Ollama",
+    "saved": "Ollama address saved",
+    "invalidUrl": "Enter an http:// or https:// address."
   }
 }

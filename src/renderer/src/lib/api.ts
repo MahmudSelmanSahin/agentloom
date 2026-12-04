@@ -21,7 +21,21 @@ export const queries = {
       staleTime: 10 * 60_000
     }),
   preferences: () =>
-    queryOptions({ queryKey: ['preferences'], queryFn: () => api.preferences.get() })
+    queryOptions({ queryKey: ['preferences'], queryFn: () => api.preferences.get() }),
+  ollamaUrl: () => queryOptions({ queryKey: ['ollama', 'url'], queryFn: () => api.ollama.url() }),
+  ollamaModels: () =>
+    queryOptions({ queryKey: ['ollama', 'models'], queryFn: () => api.ollama.models() })
+}
+
+export function useSetOllamaUrl() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (url: string) => api.ollama.setUrl(url),
+    onSuccess: (url) => {
+      client.setQueryData(queries.ollamaUrl().queryKey, url)
+      void client.invalidateQueries({ queryKey: queries.ollamaModels().queryKey })
+    }
+  })
 }
 
 export function useSaveAgent() {

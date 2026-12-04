@@ -70,8 +70,13 @@ function AgentCard({ agent, onDelete }: { agent: Agent; onDelete: (agent: Agent)
         </div>
       </div>
       <p className="mt-3 line-clamp-1 min-h-5 text-secondary">{agent.role}</p>
-      {agent.tools.length > 0 && (
+      {(agent.tools.length > 0 || agent.provider === 'ollama') && (
         <ul className="mt-2 flex flex-wrap gap-1" aria-label={t('agents.tools')}>
+          {agent.provider === 'ollama' && (
+            <li className="rounded-md bg-accent-subtle px-1.5 py-0.5 text-caption font-medium text-accent-foreground">
+              {t('agents.localChip')}
+            </li>
+          )}
           {agent.tools.map((tool) => (
             <li
               key={tool}
