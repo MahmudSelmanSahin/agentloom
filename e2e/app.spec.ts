@@ -142,3 +142,33 @@ test('file tools read and, after approval, write inside the working folder', asy
   await expect(tools).toContainText('Read files')
   await expect(tools).toContainText('Write files')
 })
+
+test('local models work without an API key', async () => {
+  const page = await app.firstWindow()
+  await expect(page.getByText('No API key? You can run local models with Ollama.')).toBeVisible()
+  await page.getByRole('button', { name: 'Skip for now' }).click()
+
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await expect(page.getByLabel('Server address')).toHaveValue('http://localhost:11434')
+  await expect(page.getByText('Connected · 2 models found')).toBeVisible()
+
+  // Without a Claude key a new agent starts on the first local model.
+  await page.getByRole('link', { name: 'Agents' }).first().click()
+  await page.getByRole('link', { name: 'New agent' }).first().click()
+  await page.getByLabel('Name').fill('Local helper')
+  await expect(page.getByLabel('Model')).toHaveValue('ollama:llama3.2')
+  await expect(page.getByRole('switch', { name: 'Web search' })).toBeDisabled()
+  await expect(page.getByRole('switch', { name: 'Read URL' })).toBeDisabled()
+  await expect(page.getByLabel('Max cost per run')).toHaveCount(0)
+
+  await page.getByPlaceholder('Ask the agent to try a task…').fill('hello')
+  await page.keyboard.press('Enter')
+  const reply = page.getByTestId('assistant-turn').last()
+  await expect(reply).toContainText('Fake reply from llama3.2: hello')
+  await expect(reply).toContainText('free')
+
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('· Saved')).toBeVisible()
+  await page.getByRole('link', { name: 'Agents' }).first().click()
+  await expect(page.getByRole('list', { name: 'Tools' })).toContainText('Local')
+})
