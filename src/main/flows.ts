@@ -29,11 +29,15 @@ export class FlowsRepository {
   }
 
   async update(id: string, patch: FlowPatch): Promise<Flow> {
-    const existing = await this.get(id)
-    if (!existing) throw new Error(`Flow ${id} not found`)
-    const flow = flowSchema.parse({ ...existing, ...patch, updatedAt: this.now() })
-    await this.db.update(flows).set(flow).where(eq(flows.id, id))
-    return flow
+    // Only the changed columns are written, so a rename never undoes a newer graph.
+    const row = await this.db
+      .update(flows)
+      .set({ ...patch, updatedAt: this.now() })
+      .where(eq(flows.id, id))
+      .returning()
+      .get()
+    if (!row) throw new Error(`Flow ${id} not found`)
+    return flowSchema.parse(row)
   }
 
   async duplicate(id: string, copySuffix: string): Promise<Flow> {
