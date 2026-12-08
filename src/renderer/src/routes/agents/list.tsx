@@ -4,7 +4,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { CalendarClock, Copy, Pencil, Plus, Search, SquareTerminal, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import type { Agent, ToolId } from '@shared/agents'
+import type { Agent } from '@shared/agents'
 import { AgentAvatar } from '@/components/agent-avatar'
 import { ExportDialog, ScheduleDialog } from '@/components/claude-dialogs'
 import { buttonVariants } from '@/components/ui/button-variants'
@@ -12,13 +12,8 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { Menu } from '@/components/ui/menu'
 import { queries, useDeleteAgent, useDuplicateAgent } from '@/lib/api'
-
-const toolLabelKey: Record<ToolId, string> = {
-  web_search: 'toolWebSearch',
-  web_fetch: 'toolWebFetch',
-  read_files: 'toolReadFiles',
-  write_files: 'toolWriteFiles'
-}
+import { toolLabelKey } from '@/lib/tools'
+import { useDeleteAgentWarning } from '@/lib/use-delete-agent-warning'
 
 interface CardActions {
   onDelete: (agent: Agent) => void
@@ -99,7 +94,7 @@ function AgentCard({ agent, onDelete, onExport, onSchedule }: { agent: Agent } &
               key={tool}
               className="rounded-md border border-default px-1.5 py-0.5 text-caption text-secondary"
             >
-              {t(`agents.${toolLabelKey[tool]}`)}
+              {t(toolLabelKey[tool])}
             </li>
           ))}
         </ul>
@@ -136,6 +131,7 @@ export function AgentsPage() {
   const [toExport, setToExport] = useState<Agent | null>(null)
   const [toSchedule, setToSchedule] = useState<Agent | null>(null)
   const remove = useDeleteAgent()
+  const deleteWarning = useDeleteAgentWarning(toDelete?.id)
 
   const visible = useMemo(() => {
     const q = search.trim().toLocaleLowerCase()
@@ -210,7 +206,7 @@ export function AgentsPage() {
       <ConfirmDialog
         open={toDelete !== null}
         title={t('agents.deleteTitle', { name: toDelete?.name ?? '' })}
-        description={t('agents.deleteBody')}
+        description={deleteWarning}
         confirmLabel={t('common.delete')}
         onCancel={() => setToDelete(null)}
         onConfirm={() => {

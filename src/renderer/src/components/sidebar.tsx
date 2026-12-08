@@ -40,6 +40,11 @@ function NavLink({ item, count }: { item: NavItem; count?: number }) {
 export function Sidebar() {
   const { t } = useTranslation()
   const { data: agents } = useQuery(queries.agents())
+  const { data: flows = [] } = useQuery(queries.flows())
+  const counts: Partial<Record<NavItem['to'], number>> = {
+    '/agents': agents?.length,
+    '/flows': flows.length
+  }
   return (
     <aside className="flex w-58 shrink-0 flex-col border-r border-default bg-sidebar">
       {/* Drag region doubles as the space for macOS window controls. */}
@@ -56,13 +61,31 @@ export function Sidebar() {
       </div>
       <nav className="flex flex-col gap-0.5 px-3" aria-label="Main">
         {mainNav.map((item) => (
-          <NavLink
-            key={item.to}
-            item={item}
-            count={item.to === '/agents' ? agents?.length : undefined}
-          />
+          <NavLink key={item.to} item={item} count={counts[item.to]} />
         ))}
       </nav>
+      {flows.length > 0 && (
+        <nav className="mt-5 flex flex-col gap-0.5 px-3" aria-labelledby="recent-flows">
+          <h2
+            id="recent-flows"
+            className="px-2 pb-1 text-caption font-medium tracking-wide text-muted-foreground uppercase"
+          >
+            {t('flows.recent')}
+          </h2>
+          {flows.slice(0, 3).map((flow) => (
+            <Link
+              key={flow.id}
+              to="/flows/$flowId"
+              params={{ flowId: flow.id }}
+              className={itemClass}
+              activeProps={{ className: activeClass }}
+            >
+              <Workflow className="size-4 shrink-0" aria-hidden />
+              <span className="truncate">{flow.name}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
       <div className="mt-auto px-3 pb-3">
         <NavLink item={{ to: '/settings', labelKey: 'nav.settings', icon: Settings }} />
         <ClaudeStatusCard />

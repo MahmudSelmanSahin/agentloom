@@ -34,6 +34,7 @@ import { Input, Select, Textarea } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { Switch } from '@/components/ui/switch'
 import { api, queries, useDeleteAgent, useDuplicateAgent, useSaveAgent } from '@/lib/api'
+import { useDeleteAgentWarning } from '@/lib/use-delete-agent-warning'
 import { cn } from '@/lib/utils'
 
 /**
@@ -81,6 +82,7 @@ function AgentEditor({ agent, initial }: { agent?: Agent; initial: AgentInput })
   const save = useSaveAgent()
   const duplicate = useDuplicateAgent()
   const remove = useDeleteAgent()
+  const deleteWarning = useDeleteAgentWarning(agent?.id)
   const { data: models = [] } = useQuery(queries.models())
   const { data: localModels = [] } = useQuery(queries.ollamaModels())
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -364,7 +366,7 @@ function AgentEditor({ agent, initial }: { agent?: Agent; initial: AgentInput })
         <ConfirmDialog
           open={confirmDelete}
           title={t('agents.deleteTitle', { name: agent.name })}
-          description={t('agents.deleteBody')}
+          description={deleteWarning}
           confirmLabel={t('common.delete')}
           onCancel={() => setConfirmDelete(false)}
           onConfirm={() => {

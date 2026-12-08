@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { EmptyState, Page } from '@/components/page'
 
-export type SectionKey = 'flows' | 'runs' | 'triggers'
+export type SectionKey = 'runs' | 'triggers'
 
 /** Empty page for sections whose features land in later branches. */
 export function PlaceholderPage({ section }: { section: SectionKey }) {
