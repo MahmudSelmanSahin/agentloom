@@ -49,7 +49,10 @@
     "edit": "Edit",
     "copySuffix": "(copy)",
     "remove": "Remove",
-    "continue": "Continue"
+    "continue": "Continue",
+    "close": "Close",
+    "copy": "Copy",
+    "copied": "Copied"
   },
   "errors": {
     "invalid_key": "Claude rejected this key. Check that you copied all of it.",
@@ -63,7 +66,8 @@
     "workspace_missing": "The working folder no longer exists. Choose another one.",
     "ollama_unreachable": "Can't reach Ollama. Make sure it is installed and running.",
     "model_not_found": "This model isn't installed in Ollama. Run “ollama pull <model>” in a terminal first.",
-    "model_no_tools": "This model can't use tools. Turn off the file tools or pick another model."
+    "model_no_tools": "This model can't use tools. Turn off the file tools or pick another model.",
+    "config_invalid": "Claude Desktop's settings file isn't valid JSON, so Agentloom left it unchanged. Fix or remove it, then try again."
   },
   "claude": {
     "connected": "Claude connected",
@@ -219,5 +223,55 @@
     "download": "Download Ollama",
     "saved": "Ollama address saved",
     "invalidUrl": "Enter an http:// or https:// address."
+  },
+  "connections": {
+    "title": "Use Agentloom from Claude",
+    "body": "Claude runs your agents with your Claude subscription. No API key needed.",
+    "limits": "Agents run when you ask Claude or from Claude’s scheduled tasks. Webhooks still need an API key or Ollama.",
+    "desktop": "Claude Desktop",
+    "desktopBody": "Adds Agentloom to Claude Desktop’s MCP servers. Restart Claude Desktop afterwards.",
+    "desktopAdd": "Add to Claude Desktop",
+    "desktopUpdate": "Update",
+    "desktopRemove": "Remove",
+    "desktopMissing": "Not added yet · the file is backed up before it is changed",
+    "desktopAdded": "Added · restart Claude Desktop to load it",
+    "desktopOutdated": "Added by another copy of Agentloom. Update it to point to this one.",
+    "confirmTitle": "Change Claude Desktop’s settings?",
+    "confirmBody": "Agentloom adds itself to the MCP servers in claude_desktop_config.json. Other settings stay as they are, and a backup copy is saved next to the file.",
+    "confirm": "Add",
+    "added": "Added to Claude Desktop. Restart it to use your agents.",
+    "removed": "Removed from Claude Desktop",
+    "code": "Claude Code",
+    "codeBody": "Run this once in a terminal.",
+    "other": "Other MCP clients",
+    "otherBody": "Add this server to the client’s MCP settings."
+  },
+  "claudeExport": {
+    "menu": "Export to Claude Code",
+    "title": "Export “{{name}}” to Claude Code",
+    "body": "Saves the agent as a Claude Code subagent. Claude Code then runs it with your Claude subscription.",
+    "where": "Where to save",
+    "workspace": "This agent’s working folder",
+    "user": "All my projects",
+    "needsWorkspace": "Choose a working folder for this agent first",
+    "note": "Claude Code’s own permissions apply there. Agentloom’s folder limit does not. Later changes in Agentloom need another export.",
+    "export": "Export",
+    "replace": "Replace",
+    "exists": "A file is already there: {{path}}. Replace it?",
+    "existsOurs": "An earlier export is already there: {{path}}. Replace it?",
+    "done": "Saved to {{path}}",
+    "noWorkspace": "This agent has no working folder."
+  },
+  "claudeSchedule": {
+    "menu": "Schedule in Claude",
+    "title": "Schedule “{{name}}” in Claude",
+    "body": "Claude Desktop runs scheduled tasks with your subscription. Create a new task there and paste this prompt.",
+    "task": "What should it do each time?",
+    "taskPlaceholder": "e.g. summarize this week’s open-source AI releases",
+    "step1": "Add Agentloom to Claude Desktop in Settings.",
+    "step2": "In Claude Desktop, create a new scheduled task and paste the prompt.",
+    "step3": "Tasks run only while Claude Desktop is open and the computer is awake.",
+    "copy": "Copy prompt",
+    "copied": "Prompt copied"
   }
 }

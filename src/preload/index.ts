@@ -8,6 +8,9 @@ import {
   chatEventSchema,
   chatStartSchema,
   claudeStatusSchema,
+  connectionsStatusSchema,
+  exportRequestSchema,
+  exportResultSchema,
   keyTestResultSchema,
   ollamaUrlSchema,
   preferencesSchema,
@@ -38,7 +41,19 @@ const api: AgentloomApi = {
     duplicate: (id, suffix) => invoke(agentSchema, IpcChannel.agentsDuplicate, { id, suffix }),
     remove: async (id) => {
       await ipcRenderer.invoke(IpcChannel.agentsDelete, id)
-    }
+    },
+    exportToClaudeCode: (id, target, overwrite) =>
+      invoke(
+        exportResultSchema,
+        IpcChannel.agentsExportClaudeCode,
+        exportRequestSchema.parse({ id, target, overwrite })
+      )
+  },
+
+  connections: {
+    status: () => invoke(connectionsStatusSchema, IpcChannel.connectionsStatus),
+    addToDesktop: () => invoke(connectionsStatusSchema, IpcChannel.connectionsDesktopAdd),
+    removeFromDesktop: () => invoke(connectionsStatusSchema, IpcChannel.connectionsDesktopRemove)
   },
 
   claude: {

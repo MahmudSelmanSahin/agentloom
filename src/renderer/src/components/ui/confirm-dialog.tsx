@@ -9,11 +9,13 @@ interface ConfirmDialogProps {
   confirmLabel: string
   onConfirm: () => void
   onCancel: () => void
+  /** `danger` for destructive actions (default), `primary` for ordinary ones. */
+  tone?: 'danger' | 'primary'
 }
 
 /** A modal yes/no question built on the native <dialog> element. */
 export function ConfirmDialog(props: ConfirmDialogProps) {
-  const { open, title, description, confirmLabel, onConfirm, onCancel } = props
+  const { open, title, description, confirmLabel, onConfirm, onCancel, tone = 'danger' } = props
   const { t } = useTranslation()
   const ref = useRef<HTMLDialogElement>(null)
 
@@ -39,7 +41,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         <Button variant="secondary" onClick={onCancel}>
           {t('common.cancel')}
         </Button>
-        <Button variant="danger" onClick={onConfirm} autoFocus>
+        <Button variant={tone} onClick={onConfirm} autoFocus>
           {confirmLabel}
         </Button>
       </div>

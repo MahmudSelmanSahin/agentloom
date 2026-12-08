@@ -49,7 +49,10 @@
     "edit": "Düzenle",
     "copySuffix": "(kopya)",
     "remove": "Kaldır",
-    "continue": "Devam"
+    "continue": "Devam",
+    "close": "Kapat",
+    "copy": "Kopyala",
+    "copied": "Kopyalandı"
   },
   "errors": {
     "invalid_key": "Claude bu anahtarı kabul etmedi. Tamamını kopyaladığından emin ol.",
@@ -63,7 +66,8 @@
     "workspace_missing": "Çalışma klasörü artık yok. Başka bir klasör seç.",
     "ollama_unreachable": "Ollama'ya ulaşılamıyor. Kurulu ve çalışır durumda olduğundan emin ol.",
     "model_not_found": "Bu model Ollama'da yüklü değil. Önce terminalde “ollama pull <model>” komutunu çalıştır.",
-    "model_no_tools": "Bu model araç kullanamıyor. Dosya araçlarını kapat ya da başka bir model seç."
+    "model_no_tools": "Bu model araç kullanamıyor. Dosya araçlarını kapat ya da başka bir model seç.",
+    "config_invalid": "Claude Desktop'un ayar dosyası geçerli bir JSON değil, bu yüzden Agentloom ona dokunmadı. Dosyayı düzelt ya da sil, sonra tekrar dene."
   },
   "claude": {
     "connected": "Claude bağlı",
@@ -219,5 +223,55 @@
     "download": "Ollama'yı indir",
     "saved": "Ollama adresi kaydedildi",
     "invalidUrl": "http:// veya https:// ile başlayan bir adres gir."
+  },
+  "connections": {
+    "title": "Agentloom'u Claude'dan kullan",
+    "body": "Claude, ajanlarını Claude aboneliğinle çalıştırır. API anahtarı gerekmez.",
+    "limits": "Ajanlar sen Claude'a yazdığında ya da Claude'un zamanlanmış görevleriyle çalışır. Webhook'lar için hâlâ API anahtarı ya da Ollama gerekir.",
+    "desktop": "Claude Desktop",
+    "desktopBody": "Agentloom'u Claude Desktop'un MCP sunucularına ekler. Ardından Claude Desktop'u yeniden başlat.",
+    "desktopAdd": "Claude Desktop'a ekle",
+    "desktopUpdate": "Güncelle",
+    "desktopRemove": "Kaldır",
+    "desktopMissing": "Henüz eklenmedi · dosya değiştirilmeden önce yedeklenir",
+    "desktopAdded": "Eklendi · yüklemek için Claude Desktop'u yeniden başlat",
+    "desktopOutdated": "Agentloom'un başka bir kopyası tarafından eklenmiş. Bu kopyayı göstermesi için güncelle.",
+    "confirmTitle": "Claude Desktop'un ayarları değiştirilsin mi?",
+    "confirmBody": "Agentloom, claude_desktop_config.json dosyasındaki MCP sunucularına kendini ekler. Diğer ayarlar olduğu gibi kalır ve dosyanın yanına bir yedek kaydedilir.",
+    "confirm": "Ekle",
+    "added": "Claude Desktop'a eklendi. Ajanlarını kullanmak için onu yeniden başlat.",
+    "removed": "Claude Desktop'tan kaldırıldı",
+    "code": "Claude Code",
+    "codeBody": "Bunu bir kez terminalde çalıştır.",
+    "other": "Diğer MCP istemcileri",
+    "otherBody": "Bu sunucuyu istemcinin MCP ayarlarına ekle."
+  },
+  "claudeExport": {
+    "menu": "Claude Code'a aktar",
+    "title": "“{{name}}” ajanını Claude Code'a aktar",
+    "body": "Ajanı Claude Code alt ajanı olarak kaydeder. Claude Code onu Claude aboneliğinle çalıştırır.",
+    "where": "Nereye kaydedilsin",
+    "workspace": "Bu ajanın çalışma klasörü",
+    "user": "Tüm projelerim",
+    "needsWorkspace": "Önce bu ajan için bir çalışma klasörü seç",
+    "note": "Orada Claude Code'un kendi izinleri geçerlidir, Agentloom'un klasör sınırı geçerli değildir. Agentloom'da sonradan yaptığın değişiklikler için yeniden aktarman gerekir.",
+    "export": "Aktar",
+    "replace": "Değiştir",
+    "exists": "Orada zaten bir dosya var: {{path}}. Değiştirilsin mi?",
+    "existsOurs": "Daha önceki bir aktarım zaten orada: {{path}}. Değiştirilsin mi?",
+    "done": "{{path}} konumuna kaydedildi",
+    "noWorkspace": "Bu ajanın çalışma klasörü yok."
+  },
+  "claudeSchedule": {
+    "menu": "Claude'da zamanla",
+    "title": "“{{name}}” ajanını Claude'da zamanla",
+    "body": "Claude Desktop zamanlanmış görevleri aboneliğinle çalıştırır. Orada yeni bir görev oluştur ve bu talimatı yapıştır.",
+    "task": "Her seferinde ne yapsın?",
+    "taskPlaceholder": "ör. bu haftanın açık kaynak yapay zeka sürümlerini özetle",
+    "step1": "Ayarlar'dan Agentloom'u Claude Desktop'a ekle.",
+    "step2": "Claude Desktop'ta yeni bir zamanlanmış görev oluştur ve talimatı yapıştır.",
+    "step3": "Görevler yalnızca Claude Desktop açıkken ve bilgisayar uyanıkken çalışır.",
+    "copy": "Talimatı kopyala",
+    "copied": "Talimat kopyalandı"
   }
 }

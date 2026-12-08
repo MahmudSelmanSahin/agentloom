@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, CircleCheck, TriangleAlert } from 'lucide-react'
+import { ArrowRight, CircleCheck, Clock, Copy, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
@@ -19,6 +19,7 @@ import { Input, Select } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { languages, type Language } from '@/i18n'
 import { api, queries, useClearKey, useSetOllamaUrl, useSetPreferences } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { readThemeSource, setThemeSource } from '@/lib/theme'
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -107,6 +108,155 @@ function ClaudeSection() {
         onConfirm={() => {
           setConfirmRemove(false)
           clearKey.mutate(undefined, { onSuccess: () => toast.success(t('claude.removed')) })
+        }}
+      />
+    </section>
+  )
+}
+
+function CopyBlock({ text, label, testId }: { text: string; label: string; testId: string }) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex items-start gap-2">
+      <pre
+        data-testid={testId}
+        className="min-w-0 flex-1 rounded-md border border-default bg-muted px-2.5 py-1.5 font-mono text-small break-all whitespace-pre-wrap select-text"
+      >
+        {text}
+      </pre>
+      <Button
+        variant="secondary"
+        aria-label={label}
+        onClick={() =>
+          void navigator.clipboard.writeText(text).then(() => toast.success(t('common.copied')))
+        }
+      >
+        <Copy />
+        {t('common.copy')}
+      </Button>
+    </div>
+  )
+}
+
+function ConnectionsSection() {
+  const { t } = useTranslation()
+  const client = useQueryClient()
+  const { data: status } = useQuery(queries.connections())
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  if (!status) return null
+  const { state, configPath } = status.desktop
+
+  const change = async (action: 'add' | 'remove') => {
+    setBusy(true)
+    try {
+      const next =
+        action === 'add'
+          ? await api.connections.addToDesktop()
+          : await api.connections.removeFromDesktop()
+      client.setQueryData(queries.connections().queryKey, next)
+      toast.success(t(action === 'add' ? 'connections.added' : 'connections.removed'))
+    } catch (error) {
+      toast.error(
+        t(String(error).includes('config_invalid') ? 'errors.config_invalid' : 'errors.unknown')
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section
+      className="mt-4 max-w-xl rounded-xl border border-default bg-surface px-5 py-4"
+      aria-labelledby="connections-title"
+    >
+      <h2 id="connections-title" className="text-title font-semibold">
+        {t('connections.title')}
+      </h2>
+      <p className="mt-0.5 text-small text-muted-foreground">{t('connections.body')}</p>
+      <p className="mt-2 flex gap-1.5 text-small text-secondary">
+        <Clock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+        {t('connections.limits')}
+      </p>
+
+      <div className="mt-4 border-t border-default pt-4">
+        <h3 className="font-semibold">{t('connections.desktop')}</h3>
+        <p className="mt-0.5 mb-2 text-small text-muted-foreground">
+          {t('connections.desktopBody')}
+        </p>
+        <div className="flex items-center gap-2">
+          <span
+            className="min-w-0 flex-1 truncate font-mono text-small text-muted-foreground"
+            title={configPath}
+          >
+            {configPath}
+          </span>
+          {state === 'added' ? (
+            <Button variant="ghost" disabled={busy} onClick={() => void change('remove')}>
+              {t('connections.desktopRemove')}
+            </Button>
+          ) : (
+            <Button disabled={busy} onClick={() => setConfirming(true)}>
+              {state === 'outdated' ? t('connections.desktopUpdate') : t('connections.desktopAdd')}
+            </Button>
+          )}
+        </div>
+        <p
+          data-testid="desktop-state"
+          className={cn(
+            'mt-2 flex items-center gap-1.5 text-small',
+            state === 'added'
+              ? 'text-success'
+              : state === 'outdated'
+                ? 'text-warning'
+                : 'text-muted-foreground'
+          )}
+        >
+          {state === 'added' ? (
+            <CircleCheck className="size-3.5" aria-hidden />
+          ) : (
+            <Clock className="size-3.5" aria-hidden />
+          )}
+          {t(
+            state === 'added'
+              ? 'connections.desktopAdded'
+              : state === 'outdated'
+                ? 'connections.desktopOutdated'
+                : 'connections.desktopMissing'
+          )}
+        </p>
+      </div>
+
+      <div className="mt-4 border-t border-default pt-4">
+        <h3 className="font-semibold">{t('connections.code')}</h3>
+        <p className="mt-0.5 mb-2 text-small text-muted-foreground">{t('connections.codeBody')}</p>
+        <CopyBlock
+          text={status.claudeCodeCommand}
+          label={t('connections.code')}
+          testId="claude-code-command"
+        />
+      </div>
+
+      <div className="mt-4 border-t border-default pt-4">
+        <h3 className="font-semibold">{t('connections.other')}</h3>
+        <p className="mt-0.5 mb-2 text-small text-muted-foreground">{t('connections.otherBody')}</p>
+        <CopyBlock
+          text={status.clientConfig}
+          label={t('connections.other')}
+          testId="client-config"
+        />
+      </div>
+
+      <ConfirmDialog
+        open={confirming}
+        tone="primary"
+        title={t('connections.confirmTitle')}
+        description={t('connections.confirmBody')}
+        confirmLabel={t('connections.confirm')}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          setConfirming(false)
+          void change('add')
         }}
       />
     </section>
@@ -251,6 +401,7 @@ export function SettingsPage() {
     <Page title={t('pages.settings.title')} description={t('pages.settings.description')}>
       <ClaudeSection />
       <OllamaSection />
+      <ConnectionsSection />
       <section className="mt-4 max-w-xl rounded-xl border border-default bg-surface px-5 py-2">
         <h2 className="pt-3 text-title font-semibold">{t('pages.settings.appearance')}</h2>
         <div className="divide-y divide-default">

@@ -7,7 +7,13 @@ const shared = resolve('src/shared')
 
 export default defineConfig({
   main: {
-    resolve: { alias: { '@shared': shared } }
+    resolve: { alias: { '@shared': shared } },
+    build: {
+      rollupOptions: {
+        // `mcp` is the MCP server that Claude starts with ELECTRON_RUN_AS_NODE=1.
+        input: { index: resolve('src/main/index.ts'), mcp: resolve('src/main/mcp/main.ts') }
+      }
+    }
   },
   preload: {
     resolve: { alias: { '@shared': shared } },
