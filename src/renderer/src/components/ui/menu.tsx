@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { MoreHorizontal } from 'lucide-react'
+import { useDismiss } from '@/lib/use-dismiss'
 import { cn } from '@/lib/utils'
 
 export interface MenuItem {
@@ -14,21 +15,11 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (
-        e instanceof KeyboardEvent ? e.key === 'Escape' : !root.current?.contains(e.target as Node)
-      )
-        setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    document.addEventListener('keydown', close)
-    return () => {
-      document.removeEventListener('mousedown', close)
-      document.removeEventListener('keydown', close)
-    }
-  }, [open])
+  useDismiss(
+    root,
+    open,
+    useCallback(() => setOpen(false), [])
+  )
 
   return (
     <div ref={root} className="relative" onClick={(e) => e.stopPropagation()}>

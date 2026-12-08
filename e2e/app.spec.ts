@@ -12,13 +12,8 @@ let userData: string
 let folder: string
 let home: string
 
-test.beforeEach(async () => {
-  userData = mkdtempSync(join(tmpdir(), 'agentloom-e2e-'))
-  // Stands in for the folder the user would pick in the system dialog.
-  folder = mkdtempSync(join(tmpdir(), 'agentloom-e2e-folder-'))
-  // Stands in for the home folder, so tests never touch the real Claude settings.
-  home = mkdtempSync(join(tmpdir(), 'agentloom-e2e-home-'))
-  app = await electron.launch({
+function launch(): Promise<ElectronApplication> {
+  return electron.launch({
     args: ['.', '--lang=en-US'],
     env: {
       ...process.env,
@@ -28,6 +23,15 @@ test.beforeEach(async () => {
       AGENTLOOM_TEST_HOME: home
     }
   })
+}
+
+test.beforeEach(async () => {
+  userData = mkdtempSync(join(tmpdir(), 'agentloom-e2e-'))
+  // Stands in for the folder the user would pick in the system dialog.
+  folder = mkdtempSync(join(tmpdir(), 'agentloom-e2e-folder-'))
+  // Stands in for the home folder, so tests never touch the real Claude settings.
+  home = mkdtempSync(join(tmpdir(), 'agentloom-e2e-home-'))
+  app = await launch()
 })
 
 test.afterEach(async () => {
@@ -234,4 +238,134 @@ test('Claude can use agents: desktop setup, export, schedule and the MCP server'
   } finally {
     await client.close()
   }
+})
+
+test('build a flow, reopen the app, then delete one of its agents', async () => {
+  let page = await app.firstWindow()
+  await page.getByRole('button', { name: 'Skip for now' }).click()
+  for (const name of ['Researcher', 'Writer', 'Editor']) {
+    await page.getByRole('link', { name: 'Agents' }).first().click()
+    await page.getByRole('link', { name: 'New agent' }).first().click()
+    await page.getByLabel('Name').fill(name)
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByText('· Saved')).toBeVisible()
+  }
+
+  await page.getByRole('link', { name: 'Flows' }).click()
+  await expect(page.getByRole('heading', { name: 'No flows yet' })).toBeVisible()
+  await page.getByRole('button', { name: 'New flow' }).click()
+  await page.getByRole('button', { name: 'Untitled flow' }).click()
+  await page.getByLabel('Name').fill('News digest')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('button', { name: 'News digest' })).toBeVisible()
+
+  const canvas = page.getByTestId('flow-canvas')
+  const node = (name: string) => canvas.locator('.react-flow__node').filter({ hasText: name })
+  const edges = canvas.locator('.react-flow__edge')
+  const status = page.getByRole('status')
+  const tidy = () => page.getByRole('button', { name: 'Tidy up' }).click()
+  const add = async (name: string) => {
+    await page.getByRole('button', { name: 'Agent', exact: true }).click()
+    await page.getByRole('combobox', { name: 'Search agents…' }).fill(name)
+    await page.keyboard.press('Enter')
+    await expect(node(name)).toBeVisible()
+  }
+  /** Drags from a node's right port to a point of the window. */
+  const drag = async (name: string, to: { x: number; y: number }) => {
+    await page.waitForTimeout(300) // the view may still be moving
+    const port = (await node(name)
+      .locator('.react-flow__handle[data-handleid=next]')
+      .boundingBox())!
+    await page.mouse.move(port.x + port.width / 2, port.y + port.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(to.x - 5, to.y - 5, { steps: 5 })
+    await page.mouse.move(to.x, to.y)
+    await page.mouse.up()
+  }
+  const center = async (name: string) => {
+    const box = (await node(name).boundingBox())!
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+
+  // The first agent is connected to Start by itself.
+  await add('Researcher')
+  await expect(edges).toHaveCount(1)
+
+  // Connect with the mouse, then without it. The second connection makes it parallel.
+  await add('Writer')
+  await tidy()
+  await page.waitForTimeout(300)
+  await drag('Researcher', await center('Writer'))
+  await expect(edges).toHaveCount(2)
+  await add('Editor')
+  await expect(page.getByRole('button', { name: '1 problem' })).toBeVisible()
+  await node('Researcher').click()
+  await page.getByRole('button', { name: 'Add connection' }).click()
+  await page.getByRole('menuitem', { name: 'Editor' }).click()
+  await expect(edges).toHaveCount(3)
+  await expect(page.getByRole('button', { name: /problem/ })).toHaveCount(0)
+
+  // A connection back would be a loop.
+  await page.getByRole('button', { name: 'Close panel' }).click()
+  await tidy()
+  await page.waitForTimeout(300)
+  await drag('Writer', await center('Researcher'))
+  await expect(page.getByText('This would make a loop.')).toBeVisible()
+  await expect(edges).toHaveCount(3)
+
+  // Change the type and fill in when to choose each agent.
+  await node('Researcher').getByRole('button', { name: 'Parallel' }).click()
+  await page.getByRole('radio', { name: /^Router/ }).click()
+  await expect(page.getByRole('button', { name: '2 problems' })).toBeVisible()
+  const panel = page.getByRole('complementary', { name: 'Connection' })
+  await panel.getByRole('textbox', { name: 'Writer' }).fill('It needs a new text')
+  await panel.getByRole('textbox', { name: 'Editor' }).fill('It has a draft')
+  await expect(page.getByRole('button', { name: /problem/ })).toHaveCount(0)
+
+  // Undo, redo and delete.
+  await page.getByRole('button', { name: 'Close panel' }).click()
+  await node('Editor').click()
+  await page.keyboard.press('Delete')
+  await expect(node('Editor')).toHaveCount(0)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(node('Editor')).toBeVisible()
+  await expect(edges).toHaveCount(3)
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await expect(node('Editor')).toHaveCount(0)
+  await page.keyboard.press('ControlOrMeta+z')
+
+  // Dropping a connection on empty canvas offers the agents.
+  const area = (await canvas.boundingBox())!
+  await page.waitForTimeout(300)
+  await drag('Editor', { x: area.x + area.width - 60, y: area.y + area.height - 60 })
+  await page.getByRole('option', { name: 'Writer' }).click()
+  await expect(node('Writer (2)')).toBeVisible()
+  await expect(edges).toHaveCount(4)
+  await expect(status).toContainText('Saved · 4 agents')
+
+  // Everything is still there after a restart.
+  await app.close()
+  app = await launch()
+  page = await app.firstWindow()
+  await page.getByRole('link', { name: 'News digest' }).click()
+  await expect(page.locator('.react-flow__edge')).toHaveCount(4)
+  await expect(page.getByText('It needs a new text')).toBeVisible()
+
+  // Deleting an agent names the flow; the flow keeps a place for it.
+  await page.getByRole('link', { name: 'Agents' }).first().click()
+  await page
+    .getByRole('article')
+    .filter({ hasText: 'Editor' })
+    .getByRole('button', { name: 'Agent actions' })
+    .click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Used in “News digest”')
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('link', { name: 'News digest' }).click()
+  await page.getByRole('button', { name: '1 problem' }).click()
+  await page.getByRole('button', { name: /^Agent not found/ }).click()
+  await page.getByRole('button', { name: 'Replace…' }).click()
+  await page.getByRole('option', { name: 'Researcher' }).click()
+  await expect(page.getByRole('button', { name: /problem/ })).toHaveCount(0)
+  await expect(page.getByRole('status')).toContainText('Saved · 4 agents')
 })

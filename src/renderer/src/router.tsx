@@ -10,6 +10,8 @@ import { Sidebar } from '@/components/sidebar'
 import { queries, queryClient } from '@/lib/api'
 import { EditAgentPage, NewAgentPage } from '@/routes/agents/editor'
 import { AgentsPage } from '@/routes/agents/list'
+import { FlowPage } from '@/routes/flows/editor'
+import { FlowsPage } from '@/routes/flows/list'
 import { OnboardingPage } from '@/routes/onboarding'
 import { PlaceholderPage, type SectionKey } from '@/routes/placeholder'
 import { SettingsPage } from '@/routes/settings'
@@ -73,7 +75,22 @@ const agentRoute = createRoute({
   }
 })
 
-const section = (key: Exclude<SectionKey, 'agents'>) =>
+const flowsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/flows',
+  component: FlowsPage
+})
+
+const flowRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/flows/$flowId',
+  component: function FlowRoute() {
+    const { flowId } = flowRoute.useParams()
+    return <FlowPage flowId={flowId} />
+  }
+})
+
+const section = (key: SectionKey) =>
   createRoute({
     getParentRoute: () => appRoute,
     path: `/${key}`,
@@ -93,7 +110,8 @@ const routeTree = rootRoute.addChildren([
     agentsRoute,
     newAgentRoute,
     agentRoute,
-    section('flows'),
+    flowsRoute,
+    flowRoute,
     section('runs'),
     section('triggers'),
     settingsRoute

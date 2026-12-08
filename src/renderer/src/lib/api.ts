@@ -1,5 +1,6 @@
 import { QueryClient, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { AgentInput } from '@shared/agents'
+import { emptyGraph, type FlowPatch } from '@shared/flows'
 import type { Preferences } from '@shared/ipc'
 
 export const api = window.agentloom
@@ -12,6 +13,8 @@ export const queries = {
   agents: () => queryOptions({ queryKey: ['agents'], queryFn: () => api.agents.list() }),
   agent: (id: string) =>
     queryOptions({ queryKey: ['agents', id], queryFn: () => api.agents.get(id) }),
+  flows: () => queryOptions({ queryKey: ['flows'], queryFn: () => api.flows.list() }),
+  flow: (id: string) => queryOptions({ queryKey: ['flows', id], queryFn: () => api.flows.get(id) }),
   claudeStatus: () =>
     queryOptions({ queryKey: ['claude', 'status'], queryFn: () => api.claude.status() }),
   models: () =>
@@ -68,6 +71,47 @@ export function useDeleteAgent() {
     onSuccess: (_result, id) => {
       client.removeQueries({ queryKey: queries.agent(id).queryKey })
       void client.invalidateQueries({ queryKey: queries.agents().queryKey })
+    }
+  })
+}
+
+export function useCreateFlow() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (name: string) => api.flows.create({ name, description: '', graph: emptyGraph() }),
+    onSuccess: (flow) => {
+      client.setQueryData(queries.flow(flow.id).queryKey, flow)
+      void client.invalidateQueries({ queryKey: queries.flows().queryKey, exact: true })
+    }
+  })
+}
+
+export function useUpdateFlow() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: FlowPatch }) => api.flows.update(id, patch),
+    onSuccess: (flow) => {
+      client.setQueryData(queries.flow(flow.id).queryKey, flow)
+      void client.invalidateQueries({ queryKey: queries.flows().queryKey, exact: true })
+    }
+  })
+}
+
+export function useDuplicateFlow() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, suffix }: { id: string; suffix: string }) => api.flows.duplicate(id, suffix),
+    onSuccess: () => client.invalidateQueries({ queryKey: queries.flows().queryKey, exact: true })
+  })
+}
+
+export function useDeleteFlow() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.flows.remove(id),
+    onSuccess: (_result, id) => {
+      client.removeQueries({ queryKey: queries.flow(id).queryKey })
+      void client.invalidateQueries({ queryKey: queries.flows().queryKey, exact: true })
     }
   })
 }

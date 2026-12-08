@@ -11,3 +11,22 @@ export function formatDuration(ms: number): string {
 export function formatNumber(value: number, locale: string): string {
   return new Intl.NumberFormat(locale).format(value)
 }
+
+const units: [Intl.RelativeTimeFormatUnit, number][] = [
+  ['year', 365 * 86_400_000],
+  ['month', 30 * 86_400_000],
+  ['week', 7 * 86_400_000],
+  ['day', 86_400_000],
+  ['hour', 3_600_000],
+  ['minute', 60_000]
+]
+
+/** "2 hours ago", "yesterday", or "now" within the last minute. */
+export function formatRelative(time: number, locale: string, now: number = Date.now()): string {
+  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+  const elapsed = Math.max(0, now - time)
+  for (const [unit, ms] of units) {
+    if (elapsed >= ms) return format.format(-Math.floor(elapsed / ms), unit)
+  }
+  return format.format(0, 'second')
+}

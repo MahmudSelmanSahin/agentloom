@@ -1,4 +1,5 @@
 import { integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import type { FlowGraph } from '@shared/flows'
 
 export const agents = sqliteTable('agents', {
   id: text('id').primaryKey(),
@@ -14,6 +15,16 @@ export const agents = sqliteTable('agents', {
   tools: text('tools', { mode: 'json' }).$type<string[]>().notNull().default([]),
   workspacePath: text('workspace_path'),
   confirmWrites: integer('confirm_writes', { mode: 'boolean' }).notNull().default(true),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+/** The graph is always read and written as a whole, so it is one JSON value. */
+export const flows = sqliteTable('flows', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  graph: text('graph', { mode: 'json' }).$type<FlowGraph>().notNull(),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull()
 })

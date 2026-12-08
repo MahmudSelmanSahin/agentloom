@@ -1,6 +1,9 @@
+/* React Flow's styles come before our utilities, so ours win. */
+@layer theme, base, xyflow, components, utilities;
 @import 'tailwindcss';
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
+@import '@xyflow/react/dist/base.css';
 @import './tokens.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -30,6 +33,8 @@
 
   --color-accent: var(--accent-default);
   --color-accent-hover: var(--accent-hover);
+
+  --color-canvas-edge: var(--canvas-edge);
 
   --color-success: var(--status-success);
   --color-warning: var(--status-warning);
@@ -121,4 +126,18 @@
   .prose-chat blockquote {
     @apply border-l-2 border-strong pl-3 text-secondary;
   }
+}
+
+/* The flow canvas follows our tokens instead of React Flow's own colors. */
+.react-flow {
+  --xy-background-color: var(--canvas-bg);
+  --xy-background-pattern-color: var(--canvas-dot);
+  --xy-connectionline-stroke: var(--accent-default);
+  --xy-connectionline-stroke-width: 2;
+  --xy-selection-background-color: color-mix(in srgb, var(--accent-default) 8%, transparent);
+  --xy-selection-border: 1px solid var(--border-focus);
+  --xy-attribution-background-color: transparent;
+}
+.react-flow__attribution a {
+  color: var(--text-muted);
 }
