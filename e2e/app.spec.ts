@@ -1,6 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
 
 // Runs against the production build: `pnpm build` first.
@@ -8,18 +10,22 @@ import { _electron as electron, expect, test, type ElectronApplication } from '@
 let app: ElectronApplication
 let userData: string
 let folder: string
+let home: string
 
 test.beforeEach(async () => {
   userData = mkdtempSync(join(tmpdir(), 'agentloom-e2e-'))
   // Stands in for the folder the user would pick in the system dialog.
   folder = mkdtempSync(join(tmpdir(), 'agentloom-e2e-folder-'))
+  // Stands in for the home folder, so tests never touch the real Claude settings.
+  home = mkdtempSync(join(tmpdir(), 'agentloom-e2e-home-'))
   app = await electron.launch({
     args: ['.', '--lang=en-US'],
     env: {
       ...process.env,
       AGENTLOOM_FAKE_PROVIDER: '1',
       AGENTLOOM_USER_DATA: userData,
-      AGENTLOOM_TEST_FOLDER: folder
+      AGENTLOOM_TEST_FOLDER: folder,
+      AGENTLOOM_TEST_HOME: home
     }
   })
 })
@@ -28,6 +34,7 @@ test.afterEach(async () => {
   await app.close()
   rmSync(userData, { recursive: true, force: true })
   rmSync(folder, { recursive: true, force: true })
+  rmSync(home, { recursive: true, force: true })
 })
 
 test('first launch can skip onboarding and browse pages', async () => {
@@ -171,4 +178,60 @@ test('local models work without an API key', async () => {
   await expect(page.getByText('· Saved')).toBeVisible()
   await page.getByRole('link', { name: 'Agents' }).first().click()
   await expect(page.getByRole('list', { name: 'Tools' })).toContainText('Local')
+})
+
+test('Claude can use agents: desktop setup, export, schedule and the MCP server', async () => {
+  writeFileSync(join(folder, 'notes.md'), 'hello from notes')
+  const page = await app.firstWindow()
+  await page.getByRole('button', { name: 'Skip for now' }).click()
+  await page.getByRole('link', { name: 'New agent' }).first().click()
+  await page.getByLabel('Name').fill('News Digest')
+  await page.getByLabel('System prompt').fill('Summarize {{task}}.')
+  await page.getByRole('switch', { name: 'Read files' }).click()
+  await page.getByRole('button', { name: 'Choose…' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('· Saved')).toBeVisible()
+  await page.getByRole('link', { name: 'Agents' }).first().click()
+
+  await page.getByRole('button', { name: 'Agent actions' }).click()
+  await page.getByRole('menuitem', { name: 'Export to Claude Code' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Export' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const exported = join(folder, '.claude', 'agents', 'news-digest.md')
+  expect(readFileSync(exported, 'utf8')).toContain('tools: Read, Glob, Grep')
+
+  await page.getByRole('button', { name: 'Agent actions' }).click()
+  await page.getByRole('menuitem', { name: 'Schedule in Claude' }).click()
+  await page.getByLabel('What should it do each time?').fill('the news')
+  await expect(page.getByTestId('schedule-prompt')).toContainText('"news-digest"')
+  await page.getByRole('button', { name: 'Copy prompt' }).click()
+  await expect(page.getByText('Prompt copied')).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await expect(page.getByTestId('desktop-state')).toContainText('Not added yet')
+  await page.getByRole('button', { name: 'Add to Claude Desktop' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click()
+  await expect(page.getByTestId('desktop-state')).toContainText('Added')
+
+  // Start the server exactly as Claude Desktop would, from the file just written.
+  const configPath = await page.locator('[title$="claude_desktop_config.json"]').innerText()
+  expect(configPath.startsWith(home)).toBe(true)
+  expect(existsSync(configPath)).toBe(true)
+  const config = JSON.parse(readFileSync(configPath, 'utf8')) as {
+    mcpServers: { agentloom: { command: string; args: string[]; env: Record<string, string> } }
+  }
+  const client = new Client({ name: 'e2e', version: '1' })
+  await client.connect(new StdioClientTransport(config.mcpServers.agentloom))
+  try {
+    const list = await client.callTool({ name: 'list_agents', arguments: {} })
+    expect(JSON.stringify(list.content)).toContain('news-digest')
+    const file = await client.callTool({
+      name: 'agent_read_file',
+      arguments: { agent: 'news-digest', path: 'notes.md' }
+    })
+    expect(JSON.stringify(file.content)).toContain('hello from notes')
+  } finally {
+    await client.close()
+  }
 })
