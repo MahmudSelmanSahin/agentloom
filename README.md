@@ -11,7 +11,9 @@ Agentloom is an open-source desktop app for creating AI agents, connecting them 
 - **Live runs:** watch each step, the output as it streams, and the token count and cost.
 - **Triggers:** run a flow by hand, on a schedule, or when another app calls a local webhook.
 
-Claude is the first supported model provider. Others (OpenAI, local models with Ollama) are planned behind the same provider interface.
+Agents run on Claude with an API key or on local models with [Ollama](https://ollama.com). Other providers are planned behind the same interface.
+
+With a Claude subscription you can also use your agents from Claude Desktop, Claude Code and other MCP clients, without an API key. Set it up in **Settings → Use Agentloom from Claude**. On Linux, use the `.deb` package for this: an AppImage runs from a different temporary folder each time, so the saved command stops working.
 
 ## Privacy and security
 
