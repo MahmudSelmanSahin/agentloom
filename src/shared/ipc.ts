@@ -38,6 +38,7 @@ export const errorCodeSchema = z.enum([
   'ollama_unreachable',
   'model_not_found',
   'model_no_tools',
+  'config_invalid',
   'unknown'
 ])
 export type ErrorCode = z.infer<typeof errorCodeSchema>
@@ -72,6 +73,34 @@ export function isLocalUrl(value: string): boolean {
     return false
   }
 }
+
+/** How Agentloom is connected to Claude through its MCP server. */
+export const connectionsStatusSchema = z.object({
+  desktop: z.object({
+    configPath: z.string(),
+    /** `outdated`: added, but by another copy of the app (moved or reinstalled). */
+    state: z.enum(['missing', 'added', 'outdated'])
+  }),
+  claudeCodeCommand: z.string(),
+  clientConfig: z.string()
+})
+export type ConnectionsStatus = z.infer<typeof connectionsStatusSchema>
+
+export const exportTargetSchema = z.enum(['workspace', 'user'])
+export type ExportTarget = z.infer<typeof exportTargetSchema>
+
+export const exportRequestSchema = z.object({
+  id: z.string().min(1).max(40),
+  target: exportTargetSchema,
+  overwrite: z.boolean()
+})
+
+export const exportResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('written'), path: z.string() }),
+  z.object({ status: z.literal('exists'), path: z.string(), ours: z.boolean() }),
+  z.object({ status: z.literal('no_workspace') })
+])
+export type ExportResult = z.infer<typeof exportResultSchema>
 
 export const preferencesSchema = z.object({
   defaultModel: z.string(),
@@ -184,6 +213,10 @@ export const IpcChannel = {
   agentsUpdate: 'agents:update',
   agentsDuplicate: 'agents:duplicate',
   agentsDelete: 'agents:delete',
+  agentsExportClaudeCode: 'agents:export-claude-code',
+  connectionsStatus: 'connections:status',
+  connectionsDesktopAdd: 'connections:desktop-add',
+  connectionsDesktopRemove: 'connections:desktop-remove',
   claudeStatus: 'claude:status',
   claudeSetKey: 'claude:set-key',
   claudeTestKey: 'claude:test-key',
@@ -214,6 +247,15 @@ export interface AgentloomApi {
     /** `suffix` is appended to the copy's name, e.g. "(copy)". */
     duplicate(id: string, suffix: string): Promise<Agent>
     remove(id: string): Promise<void>
+    /** Saves the agent as a Claude Code subagent file. */
+    exportToClaudeCode(id: string, target: ExportTarget, overwrite: boolean): Promise<ExportResult>
+  }
+
+  connections: {
+    status(): Promise<ConnectionsStatus>
+    /** Adds Agentloom to Claude Desktop's MCP servers (backs the file up first). */
+    addToDesktop(): Promise<ConnectionsStatus>
+    removeFromDesktop(): Promise<ConnectionsStatus>
   }
 
   claude: {

@@ -8,6 +8,7 @@ import {
   appInfoSchema,
   chatIdSchema,
   chatStartSchema,
+  exportRequestSchema,
   ollamaUrlSchema,
   preferencesSchema,
   themeSourceSchema,
@@ -19,6 +20,9 @@ import { DEFAULT_MODEL, knownModels, type ModelInfo } from '@shared/models'
 import type { AgentsRepository } from './agents'
 import type { ChatService } from './chat'
 import type { ClaudeAccount } from './claude'
+import type { Connections } from './connections'
+import { exportSubagent } from './mcp/export'
+import { ConfigFileError } from './mcp/config'
 import type { OllamaAccount } from './ollama'
 import { ProviderError } from './providers/types'
 import type { SettingsStore } from './settings'
@@ -30,6 +34,9 @@ export interface Services {
   claude: ClaudeAccount
   ollama: OllamaAccount
   chat: ChatService
+  connections: Connections
+  /** Home folder for user-level Claude Code subagents (tests use a temp folder). */
+  home: string
   workspaces: WorkspaceAccess
 }
 
@@ -50,7 +57,7 @@ function handle<S extends z.ZodType, R>(
 }
 
 export function registerIpcHandlers(services: Services): void {
-  const { agents, settings, claude, ollama, chat, workspaces } = services
+  const { agents, settings, claude, ollama, chat, workspaces, connections, home } = services
 
   const assertWorkspace = async (folder: string | null) => {
     if (!(await workspaces.isAllowed(folder))) throw new Error('workspace_not_allowed')
@@ -85,6 +92,27 @@ export function registerIpcHandlers(services: Services): void {
     ({ id, suffix }) => agents.duplicate(id, suffix)
   )
   handle(IpcChannel.agentsDelete, agentIdSchema, (id) => agents.remove(id))
+  handle(
+    IpcChannel.agentsExportClaudeCode,
+    exportRequestSchema,
+    async ({ id, target, overwrite }) => {
+      const agent = await agents.get(id)
+      if (!agent) throw new Error('not_found')
+      return exportSubagent(agent, target, overwrite, home)
+    }
+  )
+
+  // Connecting Agentloom's MCP server to Claude.
+  const configError = (error: unknown) => {
+    throw new Error(error instanceof ConfigFileError ? 'config_invalid' : 'unknown')
+  }
+  ipcMain.handle(IpcChannel.connectionsStatus, () => connections.status())
+  ipcMain.handle(IpcChannel.connectionsDesktopAdd, () =>
+    connections.addToDesktop().catch(configError)
+  )
+  ipcMain.handle(IpcChannel.connectionsDesktopRemove, () =>
+    connections.removeFromDesktop().catch(configError)
+  )
 
   // Claude account. The key goes in; only a status comes back out.
   ipcMain.handle(IpcChannel.claudeStatus, () => claude.status())

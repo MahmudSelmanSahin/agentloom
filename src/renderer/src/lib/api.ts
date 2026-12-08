@@ -23,6 +23,8 @@ export const queries = {
   preferences: () =>
     queryOptions({ queryKey: ['preferences'], queryFn: () => api.preferences.get() }),
   ollamaUrl: () => queryOptions({ queryKey: ['ollama', 'url'], queryFn: () => api.ollama.url() }),
+  connections: () =>
+    queryOptions({ queryKey: ['connections'], queryFn: () => api.connections.status() }),
   ollamaModels: () =>
     queryOptions({ queryKey: ['ollama', 'models'], queryFn: () => api.ollama.models() })
 }

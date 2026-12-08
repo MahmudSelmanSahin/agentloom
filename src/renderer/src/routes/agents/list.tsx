@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Copy, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { CalendarClock, Copy, Pencil, Plus, Search, SquareTerminal, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { Agent, ToolId } from '@shared/agents'
 import { AgentAvatar } from '@/components/agent-avatar'
+import { ExportDialog, ScheduleDialog } from '@/components/claude-dialogs'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
@@ -19,7 +20,13 @@ const toolLabelKey: Record<ToolId, string> = {
   write_files: 'toolWriteFiles'
 }
 
-function AgentCard({ agent, onDelete }: { agent: Agent; onDelete: (agent: Agent) => void }) {
+interface CardActions {
+  onDelete: (agent: Agent) => void
+  onExport: (agent: Agent) => void
+  onSchedule: (agent: Agent) => void
+}
+
+function AgentCard({ agent, onDelete, onExport, onSchedule }: { agent: Agent } & CardActions) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const duplicate = useDuplicateAgent()
@@ -58,6 +65,16 @@ function AgentCard({ agent, onDelete }: { agent: Agent; onDelete: (agent: Agent)
                     { id: agent.id, suffix: t('common.copySuffix') },
                     { onSuccess: () => toast.success(t('agents.duplicated')) }
                   )
+              },
+              {
+                label: t('claudeExport.menu'),
+                icon: <SquareTerminal />,
+                onSelect: () => onExport(agent)
+              },
+              {
+                label: t('claudeSchedule.menu'),
+                icon: <CalendarClock />,
+                onSelect: () => onSchedule(agent)
               },
               {
                 label: t('common.delete'),
@@ -116,6 +133,8 @@ export function AgentsPage() {
   const { data: agents = [], isPending } = useQuery(queries.agents())
   const [search, setSearch] = useState('')
   const [toDelete, setToDelete] = useState<Agent | null>(null)
+  const [toExport, setToExport] = useState<Agent | null>(null)
+  const [toSchedule, setToSchedule] = useState<Agent | null>(null)
   const remove = useDeleteAgent()
 
   const visible = useMemo(() => {
@@ -173,13 +192,21 @@ export function AgentsPage() {
         ) : (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
             {visible.map((agent) => (
-              <AgentCard key={agent.id} agent={agent} onDelete={setToDelete} />
+              <AgentCard
+                key={agent.id}
+                agent={agent}
+                onDelete={setToDelete}
+                onExport={setToExport}
+                onSchedule={setToSchedule}
+              />
             ))}
             {!search && <NewAgentTile />}
           </div>
         )}
       </div>
 
+      <ExportDialog key={toExport?.id} agent={toExport} onClose={() => setToExport(null)} />
+      <ScheduleDialog key={toSchedule?.id} agent={toSchedule} onClose={() => setToSchedule(null)} />
       <ConfirmDialog
         open={toDelete !== null}
         title={t('agents.deleteTitle', { name: toDelete?.name ?? '' })}
