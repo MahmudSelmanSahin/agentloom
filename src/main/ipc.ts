@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import { agentIdSchema, agentInputSchema, agentUpdateSchema } from '@shared/agents'
+import { flowIdSchema, flowInputSchema, flowUpdateSchema } from '@shared/flows'
 import {
   IpcChannel,
   apiKeySchema,
@@ -23,6 +24,7 @@ import type { ClaudeAccount } from './claude'
 import type { Connections } from './connections'
 import { exportSubagent } from './mcp/export'
 import { ConfigFileError } from './mcp/config'
+import type { FlowsRepository } from './flows'
 import type { OllamaAccount } from './ollama'
 import { ProviderError } from './providers/types'
 import type { SettingsStore } from './settings'
@@ -30,6 +32,7 @@ import type { WorkspaceAccess } from './workspaces'
 
 export interface Services {
   agents: AgentsRepository
+  flows: FlowsRepository
   settings: SettingsStore
   claude: ClaudeAccount
   ollama: OllamaAccount
@@ -57,7 +60,7 @@ function handle<S extends z.ZodType, R>(
 }
 
 export function registerIpcHandlers(services: Services): void {
-  const { agents, settings, claude, ollama, chat, workspaces, connections, home } = services
+  const { agents, flows, settings, claude, ollama, chat, workspaces, connections, home } = services
 
   const assertWorkspace = async (folder: string | null) => {
     if (!(await workspaces.isAllowed(folder))) throw new Error('workspace_not_allowed')
@@ -101,6 +104,18 @@ export function registerIpcHandlers(services: Services): void {
       return exportSubagent(agent, target, overwrite, home)
     }
   )
+
+  // Flows
+  ipcMain.handle(IpcChannel.flowsList, () => flows.list())
+  handle(IpcChannel.flowsGet, flowIdSchema, (id) => flows.get(id))
+  handle(IpcChannel.flowsCreate, flowInputSchema, (input) => flows.create(input))
+  handle(IpcChannel.flowsUpdate, flowUpdateSchema, ({ id, patch }) => flows.update(id, patch))
+  handle(
+    IpcChannel.flowsDuplicate,
+    z.object({ id: flowIdSchema, suffix: z.string().max(20) }),
+    ({ id, suffix }) => flows.duplicate(id, suffix)
+  )
+  handle(IpcChannel.flowsDelete, flowIdSchema, (id) => flows.remove(id))
 
   // Connecting Agentloom's MCP server to Claude.
   const configError = (error: unknown) => {

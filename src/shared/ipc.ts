@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { agentInputSchema, type Agent, type AgentInput } from './agents'
+import type { Flow, FlowInput, FlowPatch } from './flows'
 import { modelInfoSchema, usageSchema, type ModelInfo } from './models'
 
 /**
@@ -214,6 +215,12 @@ export const IpcChannel = {
   agentsDuplicate: 'agents:duplicate',
   agentsDelete: 'agents:delete',
   agentsExportClaudeCode: 'agents:export-claude-code',
+  flowsList: 'flows:list',
+  flowsGet: 'flows:get',
+  flowsCreate: 'flows:create',
+  flowsUpdate: 'flows:update',
+  flowsDuplicate: 'flows:duplicate',
+  flowsDelete: 'flows:delete',
   connectionsStatus: 'connections:status',
   connectionsDesktopAdd: 'connections:desktop-add',
   connectionsDesktopRemove: 'connections:desktop-remove',
@@ -249,6 +256,16 @@ export interface AgentloomApi {
     remove(id: string): Promise<void>
     /** Saves the agent as a Claude Code subagent file. */
     exportToClaudeCode(id: string, target: ExportTarget, overwrite: boolean): Promise<ExportResult>
+  }
+
+  flows: {
+    list(): Promise<Flow[]>
+    get(id: string): Promise<Flow | null>
+    create(input: FlowInput): Promise<Flow>
+    /** Changes only the given fields. */
+    update(id: string, patch: FlowPatch): Promise<Flow>
+    duplicate(id: string, suffix: string): Promise<Flow>
+    remove(id: string): Promise<void>
   }
 
   connections: {

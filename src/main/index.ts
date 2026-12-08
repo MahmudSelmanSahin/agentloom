@@ -7,6 +7,7 @@ import { ChatService } from './chat'
 import { ClaudeAccount } from './claude'
 import { Connections } from './connections'
 import { openDatabase } from './db/client'
+import { FlowsRepository } from './flows'
 import { registerIpcHandlers } from './ipc'
 import { OllamaAccount } from './ollama'
 import { mcpLaunch } from './mcp/config'
@@ -40,6 +41,7 @@ void app.whenReady().then(() => {
     process.env['AGENTLOOM_FAKE_PROVIDER'] === '1' ? createTestCipher() : createKeychainCipher()
   const claude = new ClaudeAccount(settings, cipher)
   const agents = new AgentsRepository(database.db)
+  const flows = new FlowsRepository(database.db)
   const workspaces = new WorkspaceAccess(agents)
   const ollama = new OllamaAccount(settings)
   const chat = new ChatService(claude, ollama, workspaces)
@@ -52,7 +54,17 @@ void app.whenReady().then(() => {
     // APPDATA and XDG_CONFIG_HOME would lead out of the test home.
     claudeDesktopConfigPath(process.platform, testHome ? {} : process.env, home)
   )
-  registerIpcHandlers({ agents, settings, claude, ollama, chat, workspaces, connections, home })
+  registerIpcHandlers({
+    agents,
+    flows,
+    settings,
+    claude,
+    ollama,
+    chat,
+    workspaces,
+    connections,
+    home
+  })
 
   let win = createMainWindow()
 

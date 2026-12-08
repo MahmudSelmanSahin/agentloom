@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { z } from 'zod'
 import { agentInputSchema, agentSchema } from '@shared/agents'
+import { flowInputSchema, flowPatchSchema, flowSchema } from '@shared/flows'
 import {
   IpcChannel,
   appInfoSchema,
@@ -48,6 +49,18 @@ const api: AgentloomApi = {
         IpcChannel.agentsExportClaudeCode,
         exportRequestSchema.parse({ id, target, overwrite })
       )
+  },
+
+  flows: {
+    list: () => invoke(z.array(flowSchema), IpcChannel.flowsList),
+    get: (id) => invoke(flowSchema.nullable(), IpcChannel.flowsGet, id),
+    create: (input) => invoke(flowSchema, IpcChannel.flowsCreate, flowInputSchema.parse(input)),
+    update: (id, patch) =>
+      invoke(flowSchema, IpcChannel.flowsUpdate, { id, patch: flowPatchSchema.parse(patch) }),
+    duplicate: (id, suffix) => invoke(flowSchema, IpcChannel.flowsDuplicate, { id, suffix }),
+    remove: async (id) => {
+      await ipcRenderer.invoke(IpcChannel.flowsDelete, id)
+    }
   },
 
   connections: {
