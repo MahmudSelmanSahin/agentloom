@@ -2,7 +2,7 @@
 
 Agentloom is an open-source desktop app for creating AI agents, connecting them into flows and giving them tasks. It runs on macOS, Windows and Linux, keeps your data on your computer, and sends no telemetry.
 
-> **Status:** early development. The app shell is in place; agents, flows and triggers are coming in the next releases. See the [roadmap](#roadmap).
+> **Status:** early development. You can create agents, give them tools, test them and connect them into flows. Running flows and triggers are coming next. See the [roadmap](#roadmap).
 
 ## What it will do
 
@@ -55,9 +55,9 @@ The design lives in [Figma](https://www.figma.com/design/Tj8scU1jVp3L0OOLmnszdE)
 ## Roadmap
 
 - [x] App shell, theming, English and Turkish
-- [ ] Agents: create, edit, test chat
-- [ ] Tools: web search, URL reading, file access
-- [ ] Flow canvas and connection types
+- [x] Agents: create, edit, test chat
+- [x] Tools: web search, URL reading, file access
+- [x] Flow canvas and connection types
 - [ ] Run engine, live view and history
 - [ ] Triggers: schedules, webhooks, menu bar
 - [ ] 0.1.0 release
